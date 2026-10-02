@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment secrets - never commit actual .env files, only .env.example
+.env
+*.env
+!.env.example
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+
+# Docker
+pgdata/

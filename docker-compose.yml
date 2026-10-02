@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: auth-monitoring-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: auth_monitoring
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: change_this_in_local_env
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./monitoring-platform/backend/config/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+      - ./monitoring-platform/backend/config/schema.sql:/docker-entrypoint-initdb.d/02_schema.sql
+
+  monitoring-backend:
+    build: ./monitoring-platform/backend
+    container_name: monitoring-platform-backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    env_file:
+      - ./monitoring-platform/backend/.env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: auth_monitoring
+      DB_USER: postgres
+      DB_PASSWORD: change_this_in_local_env
+    ports:
+      - "5000:5000"
+
+  monitored-app:
+    build:
+      context: ./monitored-app
+      dockerfile: backend/Dockerfile
+    container_name: monitored-app
+    restart: unless-stopped
+    depends_on:
+      - monitoring-backend
+    env_file:
+      - ./monitored-app/backend/.env
+    environment:
+      MONITORING_PLATFORM_API_URL: http://monitoring-backend:5000/api/events
+      MONITORING_PLATFORM_API_KEY: change_this_in_local_env
+    ports:
+      - "4000:4000"
+
+volumes:
+  pgdata:
