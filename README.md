@@ -152,7 +152,7 @@ cd monitored-app/backend && npm run dev
 
 - [x] Phase 1 — Project setup
 - [x] Phase 2 — Database schema
-- [ ] Phase 3 — Authentication event generator
+- [x] Phase 3 — Authentication event generator
 - [ ] Phase 4 — REST API (event collection)
 - [ ] Phase 5 — Detection engine
 - [ ] Phase 6 — Risk engine

@@ -48,6 +48,8 @@ services:
       MONITORING_PLATFORM_API_KEY: change_this_in_local_env
     ports:
       - "4000:4000"
+    volumes:
+      - ./monitored-app/frontend:/frontend
 
 volumes:
   pgdata:

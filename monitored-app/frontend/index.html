@@ -1,13 +1,240 @@
+
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Simulated Authentication Web Application</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Identity Portal | Simulated Authentication</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <h1>Simulated Authentication Web Application</h1>
-  <p>Placeholder page - login form to be built in Phase 3.</p>
+  <header>
+  <h1>Demo Identity Portal</h1>
+  <p class="subtitle">
+    Simulated Authentication Environment
+  </p>
+  <p class="subtitle">
+    A controlled test application used to generate authentication events
+    for the AuthGuard security monitoring platform.
+  </p>
+</header>
+
+  <main>
+    <section class="panel" id="login-panel">
+      <h2>Sign in to your account</h2>
+
+      <form id="login-form">
+        <label>
+          Username
+          <input
+            type="text"
+            id="login-username"
+            list="account-list"
+            placeholder="Enter your username"
+            autocomplete="username"
+            required
+          />
+        </label>
+
+        <datalist id="account-list"></datalist>
+
+        <label>
+  Password
+  <div class="password-field">
+    <input
+      type="password"
+      id="login-password"
+      placeholder="Enter your password"
+      autocomplete="current-password"
+      required
+    />
+    <button
+  type="button"
+  class="password-toggle"
+  id="toggle-login-password"
+  aria-label="Show password"
+  aria-pressed="false"
+  title="Show password"
+>
+  <svg
+    class="eye-icon"
+    id="password-eye-icon"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+    <circle cx="12" cy="12" r="3"/>
+  </svg>
+</button>
+  </div>
+</label>
+
+        <details>
+          <summary>Advanced testing options</summary>
+          <label>
+            Simulated source IP
+            <span class="hint">Leave blank to use the request IP</span>
+            <input
+              type="text"
+              id="login-ip"
+              placeholder="e.g. 192.168.1.50"
+            />
+          </label>
+
+          <label>
+            Simulated device ID
+            <span class="hint">Leave blank to use the default device</span>
+            <input
+              type="text"
+              id="login-device"
+              placeholder="e.g. device-001"
+            />
+          </label>
+        </details>
+
+        <button type="submit">Log In</button>
+      </form>
+
+      <div id="login-result" class="result"></div>
+
+      <p class="form-footer">
+        <button type="button" class="text-button" id="show-reset">
+          Forgot password?
+        </button>
+      </p>
+    </section>
+
+    <section class="panel" id="reset-panel" hidden>
+      <h2>Reset your password</h2>
+      <p class="hint">
+        Submit a simulated password-reset request for an existing account.
+        This records an event; it does not change the account password.
+      </p>
+
+      <form id="reset-form">
+<label>
+  Username
+  <input
+    type="text"
+    id="reset-username"
+    list="account-list"
+    placeholder="Enter your username"
+    autocomplete="username"
+    required
+  />
+</label>
+
+
+        <details>
+          <summary>Advanced testing options</summary>
+          <label>
+            Simulated source IP
+            <input type="text" id="reset-ip" placeholder="e.g. 192.168.1.50" />
+          </label>
+
+          <label>
+            Simulated device ID
+            <input type="text" id="reset-device" placeholder="e.g. device-001" />
+          </label>
+        </details>
+
+        <button type="submit">Request Password Reset</button>
+      </form>
+
+      <div id="reset-result" class="result"></div>
+
+      <p class="form-footer">
+        <button type="button" class="text-button" id="back-to-login">
+          Back to Login
+        </button>
+      </p>
+    </section>
+
+    <section class="testing-area">
+      <details id="testing-tools">
+        <summary class="testing-heading">Testing Tools</summary>
+
+        <p class="hint">
+          Developer utilities for generating repeatable authentication
+          scenarios and checking detection behaviour.
+        </p>
+
+        <section class="panel">
+          <h2>Scenario Runner</h2>
+          <p class="hint">
+            Generate controlled login activity for positive and negative
+            detection tests.
+          </p>
+
+          <form id="scenario-form">
+            <label>
+              Scenario
+              <select id="scenario-type">
+                <option value="normal">
+                  Normal activity (1 successful login)
+                </option>
+                <option value="failed_login_burst">
+                  Failed Login Burst (3 failed attempts)
+                </option>
+                <option value="brute_force">
+                  Brute Force (5 failed attempts)
+                </option>
+                <option value="password_spraying">
+                  Password Spraying (5 different usernames)
+                </option>
+                <option value="suspicious_privileged_login">
+                  Suspicious Privileged Login
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Target username
+              <span class="hint">Ignored for Password Spraying</span>
+              <input type="text" id="scenario-username" value="alice" />
+            </label>
+
+            <label>
+              Source IP for this scenario
+              <input type="text" id="scenario-ip" value="192.168.1.50" />
+            </label>
+
+            <button type="submit">Run Scenario</button>
+          </form>
+
+          <div id="scenario-result" class="result"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Available Simulated Accounts</h2>
+
+          <table id="accounts-table">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <p class="hint">
+            These accounts are for controlled testing only. Demo credentials
+            are documented in the project files.
+          </p>
+        </section>
+      </details>
+    </section>
+  </main>
+
   <script src="js/app.js"></script>
 </body>
 </html>
