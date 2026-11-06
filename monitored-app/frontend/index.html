@@ -9,7 +9,7 @@
 </head>
 <body>
   <header>
-  <h1>Demo Identity Portal</h1>
+  <h1>AuthGuard Authentication Portal</h1>
   <p class="subtitle">
     Simulated Authentication Environment
   </p>
@@ -20,97 +20,125 @@
 </header>
 
   <main>
-    <section class="panel" id="login-panel">
-      <h2>Sign in to your account</h2>
-
-      <form id="login-form">
-        <label>
-          Username
-          <input
-            type="text"
-            id="login-username"
-            list="account-list"
-            placeholder="Enter your username"
-            autocomplete="username"
-            required
-          />
-        </label>
-
-        <datalist id="account-list"></datalist>
-
-        <label>
-  Password
-  <div class="password-field">
-    <input
-      type="password"
-      id="login-password"
-      placeholder="Enter your password"
-      autocomplete="current-password"
-      required
-    />
-    <button
-  type="button"
-  class="password-toggle"
-  id="toggle-login-password"
-  aria-label="Show password"
-  aria-pressed="false"
-  title="Show password"
->
-  <svg
-    class="eye-icon"
-    id="password-eye-icon"
-    xmlns="http://www.w3.org/2000/svg"
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-    <circle cx="12" cy="12" r="3"/>
-  </svg>
-</button>
+    
+<!-- Access selection page -->
+<section class="panel" id="access-panel">
+  <div class="access-heading">
+    <div class="access-shield" aria-hidden="true">🛡</div>
+    <h2>Choose your account type</h2>
+    <p>Choose the type of account you want to sign in with.</p>
   </div>
-</label>
 
-        <details>
-          <summary>Advanced testing options</summary>
-          <label>
-            Simulated source IP
-            <span class="hint">Leave blank to use the request IP</span>
-            <input
-              type="text"
-              id="login-ip"
-              placeholder="e.g. 192.168.1.50"
-            />
-          </label>
+  <button type="button" class="access-option" id="standard-access">
+    <span class="access-option-icon" aria-hidden="true">👤</span>
+    <span class="access-option-content">
+      <strong>Standard User</strong>
+      <span>Sign in to your regular account.</span>
+    </span>
+    <span class="access-arrow" aria-hidden="true">→</span>
+  </button>
 
-          <label>
-            Simulated device ID
-            <span class="hint">Leave blank to use the default device</span>
-            <input
-              type="text"
-              id="login-device"
-              placeholder="e.g. device-001"
-            />
-          </label>
-        </details>
+  <button type="button" class="access-option privileged-option" id="privileged-access">
+    <span class="access-option-icon" aria-hidden="true">🔐</span>
+    <span class="access-option-content">
+      <strong>Privileged Access</strong>
+      <span>For administrators and IT managers.</span>
+    </span>
+    <span class="access-arrow" aria-hidden="true">→</span>
+  </button>
+</section>
 
-        <button type="submit">Log In</button>
-      </form>
+<!-- Shared login form; access type is selected on the landing page -->
+<section class="panel" id="login-panel" hidden>
+  <button type="button" class="text-button" id="back-to-access">
+    ← Back to access selection
+  </button>
 
-      <div id="login-result" class="result"></div>
+  <h2 id="login-heading">Sign in to your account</h2>
 
-      <p class="form-footer">
-        <button type="button" class="text-button" id="show-reset">
-          Forgot password?
+  <p class="hint" id="login-description"></p>
+
+  <form id="login-form">
+    <label>
+      Username
+      <input
+        type="text"
+        id="login-username"
+        list="account-list"
+        placeholder="Enter your username"
+        autocomplete="username"
+        required
+      />
+    </label>
+
+    <datalist id="account-list"></datalist>
+
+    <label>
+      Password
+      <div class="password-field">
+        <input
+          type="password"
+          id="login-password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+        <button
+          type="button"
+          class="password-toggle"
+          id="toggle-login-password"
+          aria-label="Show password"
+          aria-pressed="false"
+          title="Show password"
+        >
+          <svg
+            class="eye-icon"
+            id="password-eye-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
         </button>
-      </p>
-    </section>
+      </div>
+    </label>
+
+    <details>
+      <summary>Advanced testing options</summary>
+      <label>
+        Simulated source IP
+        <span class="hint">Leave blank to use the request IP</span>
+        <input type="text" id="login-ip" placeholder="e.g. 192.168.1.50" />
+      </label>
+
+      <label>
+        Simulated device ID
+        <span class="hint">Leave blank to use the default device</span>
+        <input type="text" id="login-device" placeholder="e.g. device-001" />
+      </label>
+    </details>
+
+    <button type="submit">Log In</button>
+  </form>
+
+  <div id="login-result" class="result"></div>
+
+  <p class="form-footer">
+    <button type="button" class="text-button" id="show-reset">
+      Forgot password?
+    </button>
+  </p>
+</section>
+
 
     <section class="panel" id="reset-panel" hidden>
       <h2>Reset your password</h2>

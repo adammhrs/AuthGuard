@@ -21,3 +21,22 @@ npm-debug.log*
 
 # Docker
 pgdata/
+
+# Database backups and temporary database exports
+/backups/
+backup-before-*/
+backup-before-*.sql
+*.dump
+*.backup
+
+# Temporary and editor backup files
+*.bak
+* backup.jsx
+
+# Local review and inventory files
+backend-files.txt
+detection-review.txt
+
+# Additional environment-specific files
+.env.*
+!.env.example

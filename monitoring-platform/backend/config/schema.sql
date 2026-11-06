@@ -151,7 +151,9 @@ CREATE TABLE IF NOT EXISTS alerts (
     threat_id       UUID NOT NULL UNIQUE REFERENCES detected_threats (threat_id) ON DELETE CASCADE,
 
     -- Base score is fixed per threat_type (Failed Login Burst=20,
-    -- Brute Force=70, Password Spraying=65, Suspicious Privileged Login=50).
+-- Brute Force=70, Password Spraying=70, Suspicious Privileged Login=75).
+-- The authoritative values are BASE_SCORES in services/riskScoring/index.js;
+-- this comment is informational only.
     -- Stored on the alert row (not re-derived) so historical alerts remain
     -- accurate even if the approved base scores are revisited later.
     base_score      INTEGER NOT NULL CHECK (base_score BETWEEN 0 AND 100),
@@ -180,6 +182,31 @@ CREATE TABLE IF NOT EXISTS alerts (
 CREATE INDEX IF NOT EXISTS idx_alerts_risk_level_time
     ON alerts (risk_level, created_at);
 
+
+-- ----------------------------------------------------------------------------
+-- 5a. ALERT DISPLAY NUMBER (added after initial deployment)
+-- Human-readable sequential alert number shown on the dashboard.
+-- Written idempotently: creates the objects on a fresh database and is a
+-- no-op on a database that already has them.
+-- ----------------------------------------------------------------------------
+CREATE SEQUENCE IF NOT EXISTS alerts_display_id_seq;
+
+ALTER TABLE alerts
+    ADD COLUMN IF NOT EXISTS alert_number BIGINT
+        DEFAULT nextval('alerts_display_id_seq'::regclass);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE conname  = 'alerts_alert_number_unique'
+           AND conrelid = 'alerts'::regclass
+    ) THEN
+        ALTER TABLE alerts
+            ADD CONSTRAINT alerts_alert_number_unique UNIQUE (alert_number);
+    END IF;
+END
+$$;
 
 -- ----------------------------------------------------------------------------
 -- 6. ALERT_MODIFIERS (join table)

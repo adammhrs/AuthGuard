@@ -37,8 +37,24 @@ async function login(req, res) {
   }
 
   const account = findAccount(username);
-  const passwordValid = account ? verifyPassword(username, password) : false;
-  const loginStatus = passwordValid ? 'success' : 'failed';
+const passwordValid = account ? verifyPassword(username, password) : false;
+const loginStatus = passwordValid ? 'success' : 'failed';
+
+const requestedAccessType = req.body.access_type;
+
+if (
+  passwordValid &&
+  requestedAccessType &&
+  (
+    (requestedAccessType === 'privileged' && account.role !== 'privileged') ||
+    (requestedAccessType === 'standard' && account.role === 'privileged')
+  )
+) {
+  return res.status(403).json({
+    error: 'access_type_mismatch',
+    message: 'This account does not match the selected access type.'
+  });
+}
 
   const eventFields = {
     event_type: 'login',

@@ -1,0 +1,1062 @@
+{
+  "description": "AuthGuard controlled evaluation scenarios. All events are simulated evaluation data (eval_ usernames, eval-dev- device IDs, RFC 5737 documentation IP ranges). Times are Asia/Kuala_Lumpur (+08:00). 2026-10-05 is a Monday, 2026-10-10 is a Saturday.",
+  "version": 1,
+  "timezone_offset": "+08:00",
+  "scenarios": [
+    {
+      "id": "FLB-01",
+      "category": "positive",
+      "description": "Prior successful login on the user's own device, then 3 failed logins from that same (now known) device, in working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_flb01_user",
+        "role": "standard",
+        "ip": "203.0.113.11",
+        "device": "eval-dev-flb01-own"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        },
+        {
+          "at": "10:10:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:11:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:12:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 20,
+          "risk_level": "Low",
+          "modifiers": [],
+          "event_count": 3
+        }
+      ]
+    },
+    {
+      "id": "FLB-02",
+      "category": "positive",
+      "description": "3 failed logins from an unknown device and one IP, in working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_flb02_user",
+        "role": "standard",
+        "ip": "203.0.113.12",
+        "device": "eval-dev-flb02-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 30,
+          "risk_level": "Medium",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 3
+        }
+      ]
+    },
+    {
+      "id": "FLB-03",
+      "category": "positive",
+      "description": "4 failed logins from an unknown device across 2 IPs, off-hours (Saturday)",
+      "date": "2026-10-10",
+      "defaults": {
+        "user": "eval_flb03_user",
+        "role": "standard",
+        "ip": "203.0.113.13",
+        "device": "eval-dev-flb03-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "198.51.100.13"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "198.51.100.13"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 55,
+          "risk_level": "High",
+          "modifiers": [
+            "multiple_source_ips",
+            "off_hours_login",
+            "unknown_device"
+          ],
+          "event_count": 4
+        }
+      ]
+    },
+    {
+      "id": "FLB-04",
+      "category": "positive",
+      "description": "As FLB-03 but against a privileged account",
+      "date": "2026-10-10",
+      "defaults": {
+        "user": "eval_flb04_admin",
+        "role": "privileged",
+        "ip": "203.0.113.14",
+        "device": "eval-dev-flb04-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "198.51.100.14"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "198.51.100.14"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 75,
+          "risk_level": "Critical",
+          "modifiers": [
+            "multiple_source_ips",
+            "off_hours_login",
+            "privileged_account",
+            "unknown_device"
+          ],
+          "event_count": 4
+        }
+      ]
+    },
+    {
+      "id": "FLB-05",
+      "category": "positive",
+      "description": "6 failed logins over 8 minutes with overlapping 5-minute windows (one threat episode longer than 5 minutes)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_flb05_user",
+        "role": "standard",
+        "ip": "203.0.113.15",
+        "device": "eval-dev-flb05-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:06:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:08:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 30,
+          "risk_level": "Medium",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 6,
+          "window_seconds": 480
+        }
+      ]
+    },
+    {
+      "id": "BF-01",
+      "category": "positive",
+      "description": "5 failed logins against one account from one IP and an unknown device, in working hours (Brute Force co-fires with Failed Login Burst)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_bf01_user",
+        "role": "standard",
+        "ip": "203.0.113.16",
+        "device": "eval-dev-bf01-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "brute_force",
+          "final_score": 80,
+          "risk_level": "Critical",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 5
+        },
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 30,
+          "risk_level": "Medium",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 5
+        }
+      ]
+    },
+    {
+      "id": "BF-02",
+      "category": "positive",
+      "description": "As BF-01 but against a privileged account, off-hours (score capped at 100)",
+      "date": "2026-10-10",
+      "defaults": {
+        "user": "eval_bf02_admin",
+        "role": "privileged",
+        "ip": "203.0.113.17",
+        "device": "eval-dev-bf02-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "brute_force",
+          "final_score": 100,
+          "risk_level": "Critical",
+          "modifiers": [
+            "off_hours_login",
+            "privileged_account",
+            "unknown_device"
+          ],
+          "event_count": 5
+        },
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 60,
+          "risk_level": "High",
+          "modifiers": [
+            "off_hours_login",
+            "privileged_account",
+            "unknown_device"
+          ],
+          "event_count": 5
+        }
+      ]
+    },
+    {
+      "id": "PS-01",
+      "category": "positive",
+      "description": "One IP, 5 different standard accounts, one failed login each, in working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_ps01_user",
+        "role": "standard",
+        "ip": "203.0.113.18",
+        "device": "eval-dev-ps01-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps01_user1"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps01_user2"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps01_user3"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps01_user4"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps01_user5"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "password_spraying",
+          "final_score": 80,
+          "risk_level": "Critical",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 5
+        }
+      ]
+    },
+    {
+      "id": "PS-02",
+      "category": "positive",
+      "description": "As PS-01 including one privileged account, off-hours (score capped at 100)",
+      "date": "2026-10-10",
+      "defaults": {
+        "user": "eval_ps02_user",
+        "role": "standard",
+        "ip": "203.0.113.19",
+        "device": "eval-dev-ps02-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps02_user1"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps02_user2"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps02_user3"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps02_user4"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_ps02_admin",
+          "role": "privileged"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "password_spraying",
+          "final_score": 100,
+          "risk_level": "Critical",
+          "modifiers": [
+            "off_hours_login",
+            "privileged_account",
+            "unknown_device"
+          ],
+          "event_count": 5
+        }
+      ]
+    },
+    {
+      "id": "SPL-01",
+      "category": "positive",
+      "description": "Privileged successful login from a new device, in working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_spl01_admin",
+        "role": "privileged",
+        "ip": "203.0.113.20",
+        "device": "eval-dev-spl01-new"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 75,
+          "risk_level": "Critical",
+          "modifiers": [],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "SPL-02",
+      "category": "positive",
+      "description": "Privileged successful login from a new device, off-hours (Saturday)",
+      "date": "2026-10-10",
+      "defaults": {
+        "user": "eval_spl02_admin",
+        "role": "privileged",
+        "ip": "203.0.113.21",
+        "device": "eval-dev-spl02-new"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 85,
+          "risk_level": "Critical",
+          "modifiers": [
+            "off_hours_login"
+          ],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "SPL-03",
+      "category": "positive",
+      "description": "Off-hours boundary: Monday 16:59:59 is still working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_spl03_admin",
+        "role": "privileged",
+        "ip": "203.0.113.22",
+        "device": "eval-dev-spl03-new"
+      },
+      "events": [
+        {
+          "at": "16:59:59",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 75,
+          "risk_level": "Critical",
+          "modifiers": [],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "SPL-04",
+      "category": "positive",
+      "description": "Off-hours boundary: Monday 17:00:00 is off-hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_spl04_admin",
+        "role": "privileged",
+        "ip": "203.0.113.23",
+        "device": "eval-dev-spl04-new"
+      },
+      "events": [
+        {
+          "at": "17:00:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 85,
+          "risk_level": "Critical",
+          "modifiers": [
+            "off_hours_login"
+          ],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "SPL-05",
+      "category": "positive",
+      "description": "Off-hours boundary: Monday 08:59:59 is off-hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_spl05_admin",
+        "role": "privileged",
+        "ip": "203.0.113.24",
+        "device": "eval-dev-spl05-new"
+      },
+      "events": [
+        {
+          "at": "08:59:59",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 85,
+          "risk_level": "Critical",
+          "modifiers": [
+            "off_hours_login"
+          ],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "SPL-06",
+      "category": "positive",
+      "description": "Off-hours boundary: Monday 09:00:00 is working hours",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_spl06_admin",
+        "role": "privileged",
+        "ip": "203.0.113.25",
+        "device": "eval-dev-spl06-new"
+      },
+      "events": [
+        {
+          "at": "09:00:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 75,
+          "risk_level": "Critical",
+          "modifiers": [],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "NEG-01",
+      "category": "negative",
+      "description": "Standard user logs in successfully twice from the same device",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg01_user",
+        "role": "standard",
+        "ip": "203.0.113.26",
+        "device": "eval-dev-neg01-own"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        },
+        {
+          "at": "10:30:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "NEG-02",
+      "category": "negative",
+      "description": "One mistyped password followed by a successful login",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg02_user",
+        "role": "standard",
+        "ip": "203.0.113.27",
+        "device": "eval-dev-neg02-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "NEG-03",
+      "category": "boundary",
+      "description": "2 failed logins (one below the Failed Login Burst threshold)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg03_user",
+        "role": "standard",
+        "ip": "203.0.113.28",
+        "device": "eval-dev-neg03-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "NEG-04",
+      "category": "boundary",
+      "description": "4 failed logins from one IP (one below the Brute Force threshold); only Failed Login Burst fires",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg04_user",
+        "role": "standard",
+        "ip": "203.0.113.29",
+        "device": "eval-dev-neg04-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 30,
+          "risk_level": "Medium",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 4
+        }
+      ]
+    },
+    {
+      "id": "NEG-05",
+      "category": "boundary",
+      "description": "4 different accounts from one IP (one below the Password Spraying threshold)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg05_user",
+        "role": "standard",
+        "ip": "203.0.113.30",
+        "device": "eval-dev-neg05-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_neg05_user1"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_neg05_user2"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_neg05_user3"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_neg05_user4"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "NEG-06",
+      "category": "boundary",
+      "description": "3 failed logins each 5 minutes 1 second apart (outside the 5-minute window)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg06_user",
+        "role": "standard",
+        "ip": "203.0.113.31",
+        "device": "eval-dev-neg06-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:05:01",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:10:02",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "BND-01",
+      "category": "boundary",
+      "description": "3 failed logins spanning exactly 5 minutes 0 seconds (window includes both ends)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_bnd01_user",
+        "role": "standard",
+        "ip": "203.0.113.32",
+        "device": "eval-dev-bnd01-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:02:30",
+          "type": "login",
+          "status": "failed"
+        },
+        {
+          "at": "10:05:00",
+          "type": "login",
+          "status": "failed"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 30,
+          "risk_level": "Medium",
+          "modifiers": [
+            "unknown_device"
+          ],
+          "event_count": 3
+        }
+      ]
+    },
+    {
+      "id": "NEG-07",
+      "category": "negative",
+      "description": "Privileged user: first login from a device (cold start, flagged) then a second login from the same, now known, device (not flagged)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg07_admin",
+        "role": "privileged",
+        "ip": "203.0.113.33",
+        "device": "eval-dev-neg07-own"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        },
+        {
+          "at": "10:30:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "suspicious_privileged_login",
+          "final_score": 75,
+          "risk_level": "Critical",
+          "modifiers": [],
+          "event_count": 1
+        }
+      ]
+    },
+    {
+      "id": "NEG-08",
+      "category": "negative",
+      "description": "Standard user logs in successfully from a new device",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg08_user",
+        "role": "standard",
+        "ip": "203.0.113.34",
+        "device": "eval-dev-neg08-new"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "success"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "NEG-09",
+      "category": "negative",
+      "description": "Password reset event (stored but not evaluated by any detection rule)",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_neg09_user",
+        "role": "standard",
+        "ip": "203.0.113.35",
+        "device": "eval-dev-neg09-own"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "password_reset",
+          "status": null
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "LIM-01",
+      "category": "limitation",
+      "description": "Distributed brute force: 5 failed logins against one account from 5 different IPs. Detected only as a Failed Login Burst, not as Brute Force",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_lim01_user",
+        "role": "standard",
+        "ip": "192.0.2.10",
+        "device": "eval-dev-lim01-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "192.0.2.10"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "192.0.2.11"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "192.0.2.12"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "192.0.2.13"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed",
+          "ip": "192.0.2.14"
+        }
+      ],
+      "expected": [
+        {
+          "threat_type": "failed_login_burst",
+          "final_score": 45,
+          "risk_level": "Medium",
+          "modifiers": [
+            "multiple_source_ips",
+            "unknown_device"
+          ],
+          "event_count": 5
+        }
+      ]
+    },
+    {
+      "id": "LIM-02",
+      "category": "limitation",
+      "description": "Distributed password spraying: 5 accounts from 5 different IPs, one attempt each. Not detected",
+      "date": "2026-10-05",
+      "defaults": {
+        "user": "eval_lim02_user",
+        "role": "standard",
+        "ip": "192.0.2.20",
+        "device": "eval-dev-lim02-attacker"
+      },
+      "events": [
+        {
+          "at": "10:00:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_lim02_user1",
+          "ip": "192.0.2.20"
+        },
+        {
+          "at": "10:01:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_lim02_user2",
+          "ip": "192.0.2.21"
+        },
+        {
+          "at": "10:02:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_lim02_user3",
+          "ip": "192.0.2.22"
+        },
+        {
+          "at": "10:03:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_lim02_user4",
+          "ip": "192.0.2.23"
+        },
+        {
+          "at": "10:04:00",
+          "type": "login",
+          "status": "failed",
+          "user": "eval_lim02_user5",
+          "ip": "192.0.2.24"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}

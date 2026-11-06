@@ -1,0 +1,22 @@
+scenario_id,threat_type,event_count,window_start,window_end,window_seconds,base_score,modifier_total,final_score,risk_level,is_early_warning,mitre_technique_id,modifiers
+FLB-01,failed_login_burst,3,2026-10-05 10:10:00,2026-10-05 10:12:00,120,20,0,20,Low,true,,none
+FLB-02,failed_login_burst,3,2026-10-05 10:00:00,2026-10-05 10:02:00,120,20,10,30,Medium,true,,unknown_device
+FLB-03,failed_login_burst,4,2026-10-10 10:00:00,2026-10-10 10:03:00,180,20,35,55,High,true,,multiple_source_ips+off_hours_login+unknown_device
+FLB-04,failed_login_burst,4,2026-10-10 10:00:00,2026-10-10 10:03:00,180,20,55,75,Critical,true,,multiple_source_ips+off_hours_login+privileged_account+unknown_device
+FLB-05,failed_login_burst,6,2026-10-05 10:00:00,2026-10-05 10:08:00,480,20,10,30,Medium,true,,unknown_device
+BF-01,brute_force,5,2026-10-05 10:00:00,2026-10-05 10:04:00,240,70,10,80,Critical,false,T1110,unknown_device
+BF-01,failed_login_burst,5,2026-10-05 10:00:00,2026-10-05 10:04:00,240,20,10,30,Medium,true,,unknown_device
+BF-02,brute_force,5,2026-10-10 10:00:00,2026-10-10 10:04:00,240,70,40,100,Critical,false,T1110,off_hours_login+privileged_account+unknown_device
+BF-02,failed_login_burst,5,2026-10-10 10:00:00,2026-10-10 10:04:00,240,20,40,60,High,true,,off_hours_login+privileged_account+unknown_device
+PS-01,password_spraying,5,2026-10-05 10:00:00,2026-10-05 10:04:00,240,70,10,80,Critical,false,T1110.003,unknown_device
+PS-02,password_spraying,5,2026-10-10 10:00:00,2026-10-10 10:04:00,240,70,40,100,Critical,false,T1110.003,off_hours_login+privileged_account+unknown_device
+SPL-01,suspicious_privileged_login,1,2026-10-05 10:00:00,2026-10-05 10:00:00,0,75,0,75,Critical,false,T1078,none
+SPL-02,suspicious_privileged_login,1,2026-10-10 10:00:00,2026-10-10 10:00:00,0,75,10,85,Critical,false,T1078,off_hours_login
+SPL-03,suspicious_privileged_login,1,2026-10-05 16:59:59,2026-10-05 16:59:59,0,75,0,75,Critical,false,T1078,none
+SPL-04,suspicious_privileged_login,1,2026-10-05 17:00:00,2026-10-05 17:00:00,0,75,10,85,Critical,false,T1078,off_hours_login
+SPL-05,suspicious_privileged_login,1,2026-10-05 08:59:59,2026-10-05 08:59:59,0,75,10,85,Critical,false,T1078,off_hours_login
+SPL-06,suspicious_privileged_login,1,2026-10-05 09:00:00,2026-10-05 09:00:00,0,75,0,75,Critical,false,T1078,none
+NEG-04,failed_login_burst,4,2026-10-05 10:00:00,2026-10-05 10:03:00,180,20,10,30,Medium,true,,unknown_device
+BND-01,failed_login_burst,3,2026-10-05 10:00:00,2026-10-05 10:05:00,300,20,10,30,Medium,true,,unknown_device
+NEG-07,suspicious_privileged_login,1,2026-10-05 10:00:00,2026-10-05 10:00:00,0,75,0,75,Critical,false,T1078,none
+LIM-01,failed_login_burst,5,2026-10-05 10:00:00,2026-10-05 10:04:00,240,20,25,45,Medium,true,,multiple_source_ips+unknown_device

@@ -33,7 +33,60 @@ passwordToggle.addEventListener('click', () => {
 });
 
 
+
+const accessPanel = document.getElementById('access-panel');
 const loginPanel = document.getElementById('login-panel');
+
+const standardAccessButton = document.getElementById('standard-access');
+const privilegedAccessButton = document.getElementById('privileged-access');
+const backToAccessButton = document.getElementById('back-to-access');
+
+const loginHeading = document.getElementById('login-heading');
+const loginDescription = document.getElementById('login-description');
+
+function openLogin(accessType) {
+  currentAccessType = accessType;
+
+  accessPanel.hidden = true;
+  loginPanel.hidden = false;
+
+  const isPrivileged = accessType === 'privileged';
+
+  // Keep the rest of your existing function unchanged.
+
+  loginHeading.textContent = isPrivileged
+    ? 'Privileged Sign In'
+    : 'Standard User Sign In';
+
+  loginDescription.textContent = isPrivileged
+    ? 'For administrators and IT managers.'
+    : 'Sign in using your standard user account.';
+
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-result').textContent = '';
+
+  loginPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+standardAccessButton.addEventListener('click', () => {
+  openLogin('standard');
+});
+
+privilegedAccessButton.addEventListener('click', () => {
+  openLogin('privileged');
+});
+
+backToAccessButton.addEventListener('click', () => {
+  loginPanel.hidden = true;
+  accessPanel.hidden = false;
+
+  document.getElementById('login-password').value = '';
+  accessPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+
+
 const resetPanel = document.getElementById('reset-panel');
 
 document.getElementById('show-reset').addEventListener('click', () => {
@@ -148,18 +201,28 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
   try {
     const { ok, data } = await postJson('/login', {
-      username, password, source_ip, device_id
-    });
+  username,
+  password,
+  source_ip,
+  device_id,
+  access_type: currentAccessType
+});
 
     if (ok && data.login_status === 'success') {
       showResult(resultEl, {
         message: `Welcome, ${data.username || username}. You have signed in successfully.`
       }, false);
-    } else {
-      showResult(resultEl, {
-        message: 'The username or password is incorrect. Please try again.'
-      }, true);
-    }
+    
+      } else if (data?.error === 'access_type_mismatch') {
+        showResult(resultEl, {
+          message: 'This account does not match the selected access type. Please go back and choose the correct account type.'
+        }, true);
+      } else {
+        showResult(resultEl, {
+          message: 'The username or password is incorrect. Please try again.'
+        }, true);
+      }
+
   } catch (err) {
     showResult(resultEl, {
       message: 'Unable to contact the authentication service. Please try again.'
@@ -229,13 +292,30 @@ async function runScenario(type, targetUsername, sourceIp) {
       break;
     }
 
-    case 'suspicious_privileged_login': {
-      // Successful privileged login + contextual risk factor (unfamiliar IP)
-      const pwd = DEMO_PASSWORDS.admin;
-      const r = await fireLogin('admin', pwd, UNFAMILIAR_IP, 'device-unrecognised');
-      log.push(`admin login from unfamiliar IP ${UNFAMILIAR_IP}: ${r.data.login_status}`);
-      break;
-    }
+    
+case 'suspicious_privileged_login': {
+  const pwd = DEMO_PASSWORDS.admin;
+
+  const testDeviceId = `device-unrecognised-${Date.now()}`;
+
+const r = await fireLogin(
+  'admin',
+  pwd,
+  UNFAMILIAR_IP,
+  testDeviceId
+);
+
+  if (!r.ok || r.data.login_status !== 'success') {
+    log.push('Authentication failed: admin login was unsuccessful.');
+    break;
+  }
+
+  log.push('Authentication successful: admin logged in from an unfamiliar device.');
+  log.push('AuthGuard is checking the event for suspicious activity.');
+
+  break;
+}
+
 
     default:
       log.push('Unknown scenario type');
@@ -260,6 +340,18 @@ document.getElementById('scenario-form').addEventListener('submit', async (e) =>
   } catch (err) {
     showResult(resultEl, `Scenario failed: ${err.message}`, true);
   }
+});
+
+
+document.querySelectorAll('.privileged-account-button').forEach((button) => {
+  button.addEventListener('click', () => {
+    const usernameInput = document.getElementById('login-username');
+    const passwordInput = document.getElementById('login-password');
+
+    usernameInput.value = button.dataset.username;
+    passwordInput.value = '';
+    usernameInput.focus();
+  });
 });
 
 loadAccounts();
