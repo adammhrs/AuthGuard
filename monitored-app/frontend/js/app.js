@@ -84,12 +84,12 @@ function openLogin(accessType) {
   // Keep the rest of your existing function unchanged.
 
   loginHeading.textContent = isPrivileged
-    ? 'Privileged Sign In'
-    : 'Standard User Sign In';
+    ? 'Privileged sign-in'
+    : 'Standard sign-in';
 
   loginDescription.textContent = isPrivileged
-    ? 'For administrators and IT managers.'
-    : 'Sign in using your standard user account.';
+    ? 'For administrators and IT managers, such as admin or itmanager.'
+    : 'Sign in with a standard staff account, such as alice or bob.';
 
   document.getElementById('login-username').value = '';
   document.getElementById('login-password').value = '';
@@ -259,7 +259,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     }, true);
   } finally {
     button.disabled = false;
-    button.textContent = 'Log In';
+    button.textContent = 'Sign in';
   }
 });
 
