@@ -112,6 +112,7 @@ function showReset() {
   sideText.textContent =
     'Password resets are recorded by AuthGuard as events too. In this demo the account gets a new random password until the app restarts.';
   panelSwitch.textContent = 'Back to sign in';
+  document.title = 'Reset password | Test Portal';
 }
 
 function showLogin() {
@@ -121,6 +122,7 @@ function showLogin() {
   sideText.textContent =
     'Every sign-in on this portal is sent to AuthGuard. Get the password wrong three times and watch the dashboard raise an early warning.';
   panelSwitch.textContent = 'Reset a password';
+  document.title = 'Sign in | Test Portal';
 }
 
 document.getElementById('show-reset').addEventListener('click', showReset);

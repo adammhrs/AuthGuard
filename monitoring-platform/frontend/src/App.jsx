@@ -123,6 +123,16 @@ function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // Tab title: page name, the dashboard name, and the number of open
+  // Critical alerts so they are visible even from another tab.
+  useEffect(() => {
+    const label = PAGES.find((p) => p.id === page)?.label ?? 'Overview';
+    const openCritical = alerts.filter(
+      (a) => a.risk_level === 'Critical' && a.status !== 'resolved'
+    ).length;
+    document.title = `${openCritical ? `(${openCritical}) ` : ''}${label} | AuthGuard Dashboard`;
+  }, [page, alerts]);
+
   // Keep the open alert in step with refreshed data.
   useEffect(() => {
     if (!selectedAlert) return;
