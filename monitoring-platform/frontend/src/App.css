@@ -1351,6 +1351,135 @@ td > .tag:first-child {
 }
 
 /* ------------------------------------------------------------------ */
+/* Alert status                                                        */
+/* ------------------------------------------------------------------ */
+
+.status-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-open {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-resolved {
+  background: var(--surface-hover);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.table tr.is-resolved td {
+  color: var(--muted);
+}
+
+.table tr.is-resolved .row-link,
+.table tr.is-resolved .strong {
+  color: var(--muted);
+}
+
+.dialog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dialog-tags .dialog-tag {
+  margin: 0;
+}
+
+.status-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+
+.status-panel.is-resolved {
+  align-items: center;
+  background: var(--surface-sunk);
+}
+
+.status-panel-form {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 240px;
+}
+
+.status-panel-form label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-panel textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.status-panel textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.status-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.status-panel-text {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.status-panel-hint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status-panel-error {
+  width: 100%;
+  color: var(--critical);
+  font-size: 12px;
+}
+
+.button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.button-primary:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------ */
 /* Alert dialog                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -1690,6 +1819,7 @@ td > .tag:first-child {
 
   .dialog-head,
   .detail-cards,
+  .status-panel,
   .dialog-body {
     padding-left: 16px;
     padding-right: 16px;

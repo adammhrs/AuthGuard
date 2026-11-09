@@ -209,6 +209,35 @@ END
 $$;
 
 -- ----------------------------------------------------------------------------
+-- 5b. Alert status (added after the controlled evaluation)
+-- An administrator can mark an alert as resolved, with an optional note.
+-- resolved_event_count stores the threat's event count at that moment, so
+-- the scoring service can reopen the alert if more events join the threat
+-- later (the attack is continuing). Idempotent: safe to run again on an
+-- existing database; existing alerts start as 'open'.
+-- ----------------------------------------------------------------------------
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS status VARCHAR(10) NOT NULL DEFAULT 'open';
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS resolution_note TEXT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS resolved_event_count INTEGER;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS reopened_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE conname  = 'alerts_status_check'
+           AND conrelid = 'alerts'::regclass
+    ) THEN
+        ALTER TABLE alerts
+            ADD CONSTRAINT alerts_status_check CHECK (status IN ('open', 'resolved'));
+    END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts (status);
+
+-- ----------------------------------------------------------------------------
 -- 6. ALERT_MODIFIERS (join table)
 -- Records exactly which contextual modifiers were triggered on a given
 -- alert. Required so the dashboard can explain "why is this score this

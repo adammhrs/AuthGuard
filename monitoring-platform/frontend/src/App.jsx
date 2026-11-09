@@ -150,7 +150,15 @@ function App() {
   }
 
   const closeAlert = useCallback(() => setSelectedAlert(null), []);
-  const criticalCount = alerts.filter((a) => a.risk_level === 'Critical').length;
+  const criticalCount = alerts.filter(
+    (a) => a.risk_level === 'Critical' && a.status !== 'resolved'
+  ).length;
+
+  // Resolve or reopen an alert, then reload so every view shows the change.
+  async function changeAlertStatus(alertId, status, note) {
+    await axios.patch(`${API_BASE}/alerts/${alertId}/status`, { status, note });
+    await refresh();
+  }
 
   const currentPage = PAGES.find((p) => p.id === page) ?? PAGES[0];
 
@@ -172,7 +180,7 @@ function App() {
             <Icon name={p.icon} />
             <span>{p.label}</span>
             {p.id === 'alerts' && criticalCount > 0 && (
-              <span className="nav-count" title="Critical alerts in the latest 50">{criticalCount}</span>
+              <span className="nav-count" title="Open Critical alerts in the latest 50">{criticalCount}</span>
             )}
           </a>
         ))}
@@ -262,7 +270,13 @@ function App() {
         </main>
       </div>
 
-      {selectedAlert && <AlertDialog alert={selectedAlert} onClose={closeAlert} />}
+      {selectedAlert && (
+        <AlertDialog
+          alert={selectedAlert}
+          onClose={closeAlert}
+          onStatusChange={changeAlertStatus}
+        />
+      )}
     </div>
   );
 }

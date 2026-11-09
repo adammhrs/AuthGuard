@@ -53,13 +53,18 @@ Output of the **Hybrid Risk-Based Alert Prioritisation Model** (Phase 6) plus MI
 
 | Column | Notes |
 |---|---|
-| base_score | fixed per threat_type: Failed Login Burst=20, Brute Force=70, Password Spraying=65, Suspicious Privileged Login=50 |
-| modifier_total | sum of triggered modifier weights |
+| alert_number | display number shown as ALT-0001; may have gaps because the sequence advances on every rescore |
+| base_score | fixed per threat_type: Failed Login Burst=20, Brute Force=70, Password Spraying=70, Suspicious Privileged Login=75 (`BASE_SCORES` in `services/riskScoring` is authoritative) |
+| modifier_total | sum of triggered modifier weights; modifiers already required by the rule are excluded (Suspicious Privileged Login never gets privileged_account or unknown_device) |
 | final_score | base + modifiers, capped at 100 |
-| risk_level | Low (0–29) / Medium (30–59) / High (60–79) / Critical (80–100) |
+| risk_level | Low (0–24) / Medium (25–49) / High (50–74) / Critical (75–100) |
 | is_early_warning | true only for Failed Login Burst — it is not a confirmed attack |
-| mitre_technique_id / name | e.g. T1110.001 / Brute Force: Password Guessing |
+| mitre_technique_id / name | Brute Force T1110, Password Spraying T1110.003, Suspicious Privileged Login T1078; none for Failed Login Burst |
 | explanation, recommended_action | plain-language text for the dashboard |
+| status | `open` (default) or `resolved`, set from the dashboard |
+| resolved_at, resolution_note | when the alert was resolved and the administrator's optional note |
+| resolved_event_count | the threat's event count when it was resolved; if more events join the threat later, scoring sets the status back to `open` |
+| reopened_at | when the alert was last reopened, automatically or by hand |
 
 ### `alert_modifiers` (join table)
 Records exactly which of the 5 modifiers fired on a given alert — required so the dashboard can show *why* the score is what it is.

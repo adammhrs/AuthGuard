@@ -188,7 +188,21 @@ const mitreTechnique = mitreMapping[threat.threat_type] || null;
      explanation = EXCLUDED.explanation,
      recommended_action = EXCLUDED.recommended_action,
      mitre_technique_id = EXCLUDED.mitre_technique_id,
-     mitre_technique_name = EXCLUDED.mitre_technique_name
+     mitre_technique_name = EXCLUDED.mitre_technique_name,
+     -- A resolved alert goes back to open when more events have joined its
+     -- threat since it was resolved (the activity is continuing).
+     status = CASE
+       WHEN alerts.status = 'resolved'
+        AND $11::int > COALESCE(alerts.resolved_event_count, 0)
+       THEN 'open'
+       ELSE alerts.status
+     END,
+     reopened_at = CASE
+       WHEN alerts.status = 'resolved'
+        AND $11::int > COALESCE(alerts.resolved_event_count, 0)
+       THEN now()
+       ELSE alerts.reopened_at
+     END
    RETURNING alert_id, threat_id, base_score, modifier_total,
              final_score, risk_level, is_early_warning,
              explanation, recommended_action,
@@ -203,7 +217,8 @@ const mitreTechnique = mitreMapping[threat.threat_type] || null;
     explanation,
     recommendedAction,
     mitreTechnique?.id ?? null,
-    mitreTechnique?.name ?? null
+    mitreTechnique?.name ?? null,
+    threat.event_count
   ]
 );
 

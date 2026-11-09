@@ -130,7 +130,9 @@ app.get('/api/dashboard/summary', async (req, res) => {
           COUNT(*) FILTER (WHERE risk_level = 'Critical')::int AS critical,
           COUNT(*) FILTER (WHERE risk_level = 'High')::int AS high,
           COUNT(*) FILTER (WHERE risk_level = 'Medium')::int AS medium,
-          COUNT(*) FILTER (WHERE risk_level = 'Low')::int AS low
+          COUNT(*) FILTER (WHERE risk_level = 'Low')::int AS low,
+          COUNT(*) FILTER (WHERE status = 'open')::int AS open,
+          COUNT(*) FILTER (WHERE status = 'open' AND risk_level = 'Critical')::int AS open_critical
         FROM alerts a
         JOIN detected_threats t ON t.threat_id = a.threat_id
         WHERE $1::timestamptz IS NULL OR t.detection_window_end >= $1
@@ -223,7 +225,14 @@ app.get('/api/dashboard/summary', async (req, res) => {
         failedLogins: period.failed_logins,
         threats: period.threats,
         alerts: period.alerts,
-        riskDistribution: periodRiskResult.rows[0],
+        riskDistribution: {
+          critical: periodRiskResult.rows[0].critical,
+          high: periodRiskResult.rows[0].high,
+          medium: periodRiskResult.rows[0].medium,
+          low: periodRiskResult.rows[0].low
+        },
+        openAlerts: periodRiskResult.rows[0].open,
+        openCritical: periodRiskResult.rows[0].open_critical,
         alertsByThreatType: Object.fromEntries(
           threatTypeResult.rows.map((row) => [row.threat_type, row.alerts])
         )
@@ -257,6 +266,10 @@ app.get('/api/alerts', async (req, res) => {
         a.explanation,
         a.recommended_action,
         a.created_at,
+        a.status,
+        a.resolved_at,
+        a.resolution_note,
+        a.reopened_at,
         t.threat_type,
         t.primary_username,
         t.source_ip,
@@ -301,6 +314,60 @@ LEFT JOIN LATERAL (
     res.status(500).json({
       error: 'Failed to fetch alerts'
     });
+  }
+});
+
+// Change an alert's status: resolve it (with an optional note) or reopen it.
+// The dashboard has no login, so this endpoint is not authenticated; this is
+// a stated limitation of the prototype.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+app.patch('/api/alerts/:alertId/status', async (req, res) => {
+  const { alertId } = req.params;
+  const { status, note } = req.body || {};
+
+  if (!UUID_PATTERN.test(alertId)) {
+    return res.status(400).json({ error: 'Invalid alert id' });
+  }
+  if (!['open', 'resolved'].includes(status)) {
+    return res.status(400).json({ error: "status must be 'open' or 'resolved'" });
+  }
+  if (note != null && (typeof note !== 'string' || note.length > 1000)) {
+    return res.status(400).json({ error: 'note must be text of at most 1000 characters' });
+  }
+
+  try {
+    const result =
+      status === 'resolved'
+        ? await pool.query(
+            `UPDATE alerts a
+                SET status = 'resolved',
+                    resolved_at = now(),
+                    resolution_note = NULLIF(btrim($2), ''),
+                    resolved_event_count = t.event_count
+               FROM detected_threats t
+              WHERE a.alert_id = $1
+                AND t.threat_id = a.threat_id
+              RETURNING a.alert_id, a.status, a.resolved_at, a.resolution_note`,
+            [alertId, note ?? '']
+          )
+        : await pool.query(
+            `UPDATE alerts
+                SET status = 'open',
+                    reopened_at = now()
+              WHERE alert_id = $1
+              RETURNING alert_id, status, resolved_at, resolution_note`,
+            [alertId]
+          );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Alert not found' });
+    }
+
+    return res.json({ alert: result.rows[0] });
+  } catch (error) {
+    console.error('Failed to update alert status:', error.message);
+    return res.status(500).json({ error: 'Failed to update alert status' });
   }
 });
 

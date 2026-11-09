@@ -65,6 +65,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
   const queue = useMemo(
     () =>
       alerts
+        .filter((a) => a.status !== 'resolved')
         .filter((a) => !since || new Date(a.detection_window_end || a.created_at) >= since)
         .sort(
           (a, b) =>
@@ -123,7 +124,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
           {
             label: 'Alerts',
             icon: 'flag',
-            pill: rangeInfo.label,
+            pill: hasData ? `${period.openAlerts ?? 0} open` : rangeInfo.label,
             tone: 'accent',
             value: period?.alerts,
             note: 'Raised by the detection rules',
@@ -133,8 +134,14 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
           {
             label: 'Critical alerts',
             icon: 'critical',
-            pill: !hasData ? rangeInfo.label : critical ? 'Review now' : 'None',
-            tone: !hasData ? 'neutral' : critical ? 'critical' : 'low',
+            pill: !hasData
+              ? rangeInfo.label
+              : period.openCritical
+                ? `${period.openCritical} open`
+                : critical
+                  ? 'All resolved'
+                  : 'None',
+            tone: !hasData ? 'neutral' : period.openCritical ? 'critical' : 'low',
             value: hasData ? critical : undefined,
             note: 'Score of 75 or more',
             bar: hasData ? criticalShare : undefined,
@@ -163,7 +170,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
         <Section
           className="queue-section"
           title="Needs attention"
-          description={`Highest-scoring alerts in ${rangeInfo.sentence}.`}
+          description={`Open alerts in ${rangeInfo.sentence}, highest score first.`}
           actions={
             <button type="button" className="text-button" onClick={() => onNavigate('alerts')}>
               View all
@@ -175,7 +182,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
             <p className="empty">
               {alerts.length === 0
                 ? 'No alerts yet. Alerts appear here when a detection rule matches.'
-                : `No alerts in ${rangeInfo.sentence}. Choose a longer period to see earlier ones.`}
+                : `No open alerts in ${rangeInfo.sentence}. Resolved alerts are on the Alerts page.`}
             </p>
           )}
           <ol className="queue">
@@ -253,15 +260,21 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
 export function AlertsPage({ alerts, alertsError, onOpen }) {
   const [level, setLevel] = useState('all');
   const [rule, setRule] = useState('all');
+  const [status, setStatus] = useState('all');
 
   const counts = useMemo(() => {
-    const c = { all: alerts.length, early: 0 };
+    const c = { all: alerts.length, early: 0, open: 0, resolved: 0, openCritical: 0 };
     RISK_LEVELS.forEach((l) => {
       c[l.key] = 0;
     });
     alerts.forEach((a) => {
       c[String(a.risk_level).toLowerCase()] += 1;
       if (a.is_early_warning) c.early += 1;
+      if (a.status === 'resolved') c.resolved += 1;
+      else {
+        c.open += 1;
+        if (a.risk_level === 'Critical') c.openCritical += 1;
+      }
     });
     return c;
   }, [alerts]);
@@ -269,7 +282,8 @@ export function AlertsPage({ alerts, alertsError, onOpen }) {
   const shown = alerts.filter(
     (a) =>
       (level === 'all' || String(a.risk_level).toLowerCase() === level) &&
-      (rule === 'all' || a.threat_type === rule)
+      (rule === 'all' || a.threat_type === rule) &&
+      (status === 'all' || (status === 'resolved') === (a.status === 'resolved'))
   );
 
   return (
@@ -282,9 +296,9 @@ export function AlertsPage({ alerts, alertsError, onOpen }) {
         label="Alert counts"
         items={[
           { label: 'Alerts shown', icon: 'flag', tone: 'accent', pill: 'Latest 50', value: counts.all, note: 'Most recent first' },
-          { label: 'Critical', icon: 'critical', tone: counts.critical ? 'critical' : 'low', pill: 'Score 75+', value: counts.critical, bar: counts.all ? (counts.critical / counts.all) * 100 : 0, barLabel: 'of alerts shown', note: 'Score of 75 or more' },
-          { label: 'High', icon: 'alerts', tone: 'high', pill: 'Score 50–74', value: counts.high, bar: counts.all ? (counts.high / counts.all) * 100 : 0, barLabel: 'of alerts shown', note: 'Score of 50 to 74' },
-          { label: 'Early warnings', icon: 'events', tone: 'medium', pill: 'Burst rule', value: counts.early, note: 'Failed Login Burst alerts' },
+          { label: 'Open', icon: 'alerts', tone: counts.open ? 'high' : 'low', pill: 'To review', value: counts.open, bar: counts.all ? (counts.open / counts.all) * 100 : 0, barLabel: 'of alerts shown are open', note: 'Not resolved yet' },
+          { label: 'Open critical', icon: 'critical', tone: counts.openCritical ? 'critical' : 'low', pill: 'Score 75+', value: counts.openCritical, note: 'Highest priority to review' },
+          { label: 'Resolved', icon: 'check', tone: 'low', pill: 'Closed', value: counts.resolved, bar: counts.all ? (counts.resolved / counts.all) * 100 : 0, barLabel: 'of alerts shown are resolved', note: 'Marked as resolved' },
         ]}
       />
 
@@ -292,6 +306,14 @@ export function AlertsPage({ alerts, alertsError, onOpen }) {
         title={plural(shown.length, 'alert')}
         actions={
           <div className="filters">
+            <label>
+              <span>Status</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="all">All statuses</option>
+                <option value="open">Open</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </label>
             <label>
               <span>Risk</span>
               <select value={level} onChange={(e) => setLevel(e.target.value)}>

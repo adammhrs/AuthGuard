@@ -47,6 +47,17 @@ export function Icon({ name, size = 18 }) {
   );
 }
 
+export function StatusBadge({ alert }) {
+  if (alert.status === 'resolved') {
+    return <span className="status-badge status-resolved">Resolved</span>;
+  }
+  return (
+    <span className="status-badge status-open">
+      {alert.reopened_at && alert.resolved_at ? 'Reopened' : 'Open'}
+    </span>
+  );
+}
+
 export function RiskBadge({ level }) {
   const key = String(level || 'low').toLowerCase();
   return <span className={`risk-badge risk-${key}`}>{level || '—'}</span>;
@@ -338,14 +349,15 @@ export function AlertTable({ alerts, onOpen, columns = 'full' }) {
             <th scope="col">Source IP</th>
             <th scope="col" className="num">Score</th>
             <th scope="col">Risk</th>
+            <th scope="col">Status</th>
             {full && <th scope="col">MITRE ATT&amp;CK</th>}
             <th scope="col">Raised</th>
           </tr>
         </thead>
         <tbody>
           {alerts.map((alert) => (
-            <tr key={alert.alert_id}>
-              {full && <td className="mono">{alertRef(alert)}</td>}
+            <tr key={alert.alert_id} className={alert.status === 'resolved' ? 'is-resolved' : ''}>
+              {full && <td className="mono nowrap">{alertRef(alert)}</td>}
               <td>
                 <button type="button" className="row-link" onClick={() => onOpen(alert)}>
                   {ruleName(alert.threat_type)}
@@ -356,6 +368,7 @@ export function AlertTable({ alerts, onOpen, columns = 'full' }) {
               <td className="mono">{alert.source_ip || <span title="This rule counts attempts from any IP">Any</span>}</td>
               <td className="num strong">{alert.final_score}</td>
               <td><RiskBadge level={alert.risk_level} /></td>
+              <td><StatusBadge alert={alert} /></td>
               {full && (
                 <td>
                   {alert.mitre_technique_id ? (
@@ -379,9 +392,26 @@ export function AlertTable({ alerts, onOpen, columns = 'full' }) {
 
 // Alert details, in the original AuthGuard layout: four summary cards, the
 // risk modifier breakdown, then explanation, action, MITRE and event context.
-export function AlertDialog({ alert, onClose }) {
+export function AlertDialog({ alert, onClose, onStatusChange }) {
   const closeRef = useRef(null);
   const lastFocus = useRef(null);
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const resolved = alert.status === 'resolved';
+
+  async function setStatus(status) {
+    setSaving(true);
+    setStatusError('');
+    try {
+      await onStatusChange(alert.alert_id, status, status === 'resolved' ? note : undefined);
+      setNote('');
+    } catch {
+      setStatusError('The status could not be saved. Check that the monitoring backend is running, then try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     lastFocus.current = document.activeElement;
@@ -420,7 +450,10 @@ export function AlertDialog({ alert, onClose }) {
           <div>
             <p className="dialog-ref mono">{alertRef(alert)}</p>
             <h2 id="dialog-title">{ruleName(alert.threat_type)}</h2>
-            {alert.is_early_warning && <span className="tag dialog-tag">Early warning</span>}
+            <div className="dialog-tags">
+              <StatusBadge alert={alert} />
+              {alert.is_early_warning && <span className="tag dialog-tag">Early warning</span>}
+            </div>
           </div>
           <button type="button" ref={closeRef} className="button" onClick={onClose}>
             Close
@@ -458,6 +491,52 @@ export function AlertDialog({ alert, onClose }) {
             <span>Events detected</span>
             <strong>{alert.event_count ?? '—'}</strong>
           </div>
+        </div>
+
+        <div className={`status-panel ${resolved ? 'is-resolved' : ''}`}>
+          {resolved ? (
+            <>
+              <div>
+                <p className="status-panel-title">
+                  Resolved {formatDateTime(alert.resolved_at)}
+                </p>
+                <p className="status-panel-text">
+                  {alert.resolution_note || 'No note was added.'}
+                </p>
+                <p className="status-panel-hint">
+                  If more events join this threat, the alert reopens automatically.
+                </p>
+              </div>
+              <button type="button" className="button" disabled={saving} onClick={() => setStatus('open')}>
+                {saving ? 'Saving' : 'Reopen alert'}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="status-panel-form">
+                {alert.reopened_at && alert.resolved_at && (
+                  <p className="status-panel-title">
+                    Reopened {formatDateTime(alert.reopened_at)}. It was resolved on{' '}
+                    {formatDateTime(alert.resolved_at)}
+                    {alert.resolution_note ? ` with the note: "${alert.resolution_note}"` : ''}.
+                  </p>
+                )}
+                <label htmlFor="resolution-note">Resolution note (optional)</label>
+                <textarea
+                  id="resolution-note"
+                  rows="2"
+                  maxLength={1000}
+                  placeholder="For example: confirmed with the user, password was mistyped"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+              <button type="button" className="button button-primary" disabled={saving} onClick={() => setStatus('resolved')}>
+                {saving ? 'Saving' : 'Mark as resolved'}
+              </button>
+            </>
+          )}
+          {statusError && <p className="status-panel-error" role="alert">{statusError}</p>}
         </div>
 
         <div className="dialog-body">
