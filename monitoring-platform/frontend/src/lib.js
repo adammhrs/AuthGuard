@@ -157,3 +157,27 @@ export function formatTime(value) {
 export function plural(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+// Plain-language explanations shown by the "?" help buttons.
+export const HELP = {
+  failed_login_burst:
+    'Three or more wrong passwords for one account within 5 minutes, from any IP address. An early warning, not proof of an attack.',
+  brute_force:
+    'Five or more wrong passwords for one account from the same IP address within 5 minutes. Someone may be guessing the password.',
+  password_spraying:
+    'Wrong passwords for five or more different accounts from the same IP address within 5 minutes. Someone may be trying one common password on many accounts.',
+  suspicious_privileged_login:
+    'An administrator account signed in successfully from a device it has not used before. Check with the account owner that it was them.',
+  failedLogins:
+    'Sign-in attempts with a wrong password or an unknown username. A few are normal; many in a short time can mean an attack.',
+  alerts:
+    'AuthGuard raises an alert when a detection rule matches. Each alert has a risk score from 0 to 100.',
+  critical:
+    'Alerts with a risk score of 75 or more. Review these first.',
+  riskLevels:
+    'Each alert gets a score: Low 0–24, Medium 25–49, High 50–74, Critical 75–100. The score is the rule\'s base score plus extra points for context such as an admin account or off-hours activity.',
+  earlyWarning:
+    'Failed Login Burst alerts are early warnings: they show unusual failures that may lead to an attack, not a confirmed attack.',
+  scoring:
+    'Every detected threat should get an alert with a score. If scoring fails, AuthGuard retries every 60 seconds. "Scoring OK" means nothing is waiting.',
+};

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  HELP,
   RISK_LEVELS,
   alertRef,
   formatDateTime,
@@ -44,6 +45,39 @@ export function Icon({ name, size = 18 }) {
     >
       <path d={ICON_PATHS[name] || ICON_PATHS.overview} />
     </svg>
+  );
+}
+
+// A small "?" button that shows a one-sentence explanation on hover, focus
+// or tap.
+export function HelpTip({ text, label = 'What does this mean?' }) {
+  const [open, setOpen] = useState(false);
+  const id = useRef(`help-${Math.random().toString(36).slice(2, 9)}`).current;
+  return (
+    <span
+      className={`help ${open ? 'is-open' : ''}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className="help-button"
+        aria-label={label}
+        aria-describedby={id}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+      >
+        ?
+      </button>
+      <span role="tooltip" id={id} className="help-bubble">
+        {text}
+      </span>
+    </span>
   );
 }
 
@@ -100,7 +134,10 @@ export function Figures({ items, label }) {
             </span>
             {item.pill && <span className="stat-pill">{item.pill}</span>}
           </div>
-          <p className="stat-label">{item.label}</p>
+          <p className="stat-label">
+            {item.label}
+            {item.help && <HelpTip text={item.help} label={`About ${item.label}`} />}
+          </p>
           <p className="stat-value">{item.value ?? '—'}</p>
           {item.note && <p className="stat-note">{item.note}</p>}
           {typeof item.bar === 'number' && (
@@ -119,13 +156,18 @@ export function Figures({ items, label }) {
   );
 }
 
-export function Section({ title, description, actions, children, className = '' }) {
+export function Section({ title, description, actions, children, className = '', help }) {
   return (
     <section className={`section ${className}`}>
       {(title || actions) && (
         <header className="section-head">
           <div>
-            {title && <h2>{title}</h2>}
+            {title && (
+              <h2>
+                {title}
+                {help && <HelpTip text={help} label={`About ${title}`} />}
+              </h2>
+            )}
             {description && <p>{description}</p>}
           </div>
           {actions && <div className="section-actions">{actions}</div>}
@@ -213,7 +255,10 @@ export function RuleCounts({ counts, rules }) {
         const value = counts?.[rule.code] ?? 0;
         return (
           <li key={rule.code}>
-            <span className="rule-counts-name">{rule.name}</span>
+            <span className="rule-counts-name">
+              {rule.name}
+              {HELP[rule.code] && <HelpTip text={HELP[rule.code]} label={`About ${rule.name}`} />}
+            </span>
             <span className="rule-counts-bar" aria-hidden="true">
               <span style={{ width: `${(value / max) * 100}%` }} />
             </span>
@@ -362,7 +407,9 @@ export function AlertTable({ alerts, onOpen, columns = 'full' }) {
                 <button type="button" className="row-link" onClick={() => onOpen(alert)}>
                   {ruleName(alert.threat_type)}
                 </button>
-                {alert.is_early_warning && <span className="tag">Early warning</span>}
+                {alert.is_early_warning && (
+                  <span className="tag" title={HELP.earlyWarning}>Early warning</span>
+                )}
               </td>
               <td>{alert.primary_username || '—'}</td>
               <td className="mono">{alert.source_ip || <span title="This rule counts attempts from any IP">Any</span>}</td>

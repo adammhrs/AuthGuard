@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import './App.css';
 import { AlertDialog, Icon } from './components.jsx';
-import { API_BASE, PAGES, RANGES, REFRESH_INTERVAL_MS, formatTime } from './lib.js';
+import { API_BASE, HELP, PAGES, RANGES, REFRESH_INTERVAL_MS, formatTime } from './lib.js';
 import { AlertsPage, EventsPage, OverviewPage, RulesPage, ScoringPage } from './pages.jsx';
 
 function readStored(key, fallback) {
@@ -47,6 +47,20 @@ function App() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState(null);
+  const [showGuide, setShowGuide] = useState(
+    () => readStored('authguard-guide-dismissed', 'no') !== 'yes'
+  );
+
+  function dismissGuide() {
+    setShowGuide(false);
+    writeStored('authguard-guide-dismissed', 'yes');
+  }
+
+  function openGuide() {
+    setShowGuide(true);
+    writeStored('authguard-guide-dismissed', 'no');
+    navigate('overview');
+  }
   const rangeRef = useRef(range);
   rangeRef.current = range;
 
@@ -231,6 +245,25 @@ function App() {
               {connection === 'connecting' && 'Connecting'}
               {connection === 'offline' && 'Backend unreachable'}
             </span>
+            {summary && (
+              <span
+                className={`scoring-state ${summary.pendingScoring ? 'is-waiting' : ''}`}
+                title={HELP.scoring}
+              >
+                {summary.pendingScoring
+                  ? `Scoring: ${summary.pendingScoring} waiting`
+                  : 'Scoring OK'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              onClick={openGuide}
+              aria-label="Show the getting-started guide"
+              title="Show the getting-started guide"
+            >
+              <span className="icon-q" aria-hidden="true">?</span>
+            </button>
             <button
               type="button"
               className="icon-button"
@@ -264,6 +297,8 @@ function App() {
               onRange={changeRange}
               onOpen={setSelectedAlert}
               onNavigate={navigate}
+              showGuide={showGuide}
+              onDismissGuide={dismissGuide}
             />
           )}
           {page === 'alerts' && (

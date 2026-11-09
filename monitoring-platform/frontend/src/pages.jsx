@@ -12,6 +12,7 @@ import {
   Section,
 } from './components.jsx';
 import {
+  HELP,
   MODIFIER_INFO,
   RANGES,
   RISK_LEVELS,
@@ -55,7 +56,18 @@ function RangePicker({ value, onChange }) {
 /* Overview                                                            */
 /* ------------------------------------------------------------------ */
 
-export function OverviewPage({ summary, summaryError, alerts, alertsError, range, onRange, onOpen, onNavigate }) {
+export function OverviewPage({
+  summary,
+  summaryError,
+  alerts,
+  alertsError,
+  range,
+  onRange,
+  onOpen,
+  onNavigate,
+  showGuide,
+  onDismissGuide,
+}) {
   const rangeInfo = RANGES.find((r) => r.key === range) ?? RANGES[1];
   const period = summary?.period;
 
@@ -76,18 +88,38 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
     [alerts, since?.getTime()]
   );
 
-  const pending = summary?.pendingScoring;
   const hasData = Boolean(period);
   const pct = (part, whole) => (whole ? (part / whole) * 100 : 0);
   const critical = period?.riskDistribution?.critical ?? 0;
   const failedShare = pct(period?.failedLogins ?? 0, period?.events ?? 0);
-  const severeShare = pct(
-    critical + (period?.riskDistribution?.high ?? 0),
-    period?.alerts ?? 0
-  );
   const criticalShare = pct(critical, period?.alerts ?? 0);
-  const totalThreats = summary?.totalThreats ?? 0;
-  const scoredShare = totalThreats ? pct(totalThreats - (pending ?? 0), totalThreats) : 100;
+  const openAlerts = period?.openAlerts ?? 0;
+  const openCritical = period?.openCritical ?? 0;
+
+
+  // One plain sentence that answers "do I need to act?"
+  let status = null;
+  if (hasData) {
+    if (openCritical > 0) {
+      status = {
+        tone: 'critical',
+        title: `${plural(openCritical, 'Critical alert')} ${openCritical === 1 ? 'needs' : 'need'} review.`,
+        text: `${plural(openAlerts, 'open alert')} in ${rangeInfo.sentence}. Start with the top of the list below.`,
+      };
+    } else if (openAlerts > 0) {
+      status = {
+        tone: 'medium',
+        title: `${plural(openAlerts, 'open alert')} to review, none Critical.`,
+        text: 'Check the list below when you have time, and resolve the ones you have handled.',
+      };
+    } else {
+      status = {
+        tone: 'low',
+        title: 'All clear.',
+        text: `No open alerts in ${rangeInfo.sentence}.`,
+      };
+    }
+  }
 
   return (
     <>
@@ -100,6 +132,56 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
 
       {summaryError && <Notice>{summaryError}</Notice>}
 
+      {showGuide && (
+        <section className="guide" aria-labelledby="guide-title">
+          <div className="guide-head">
+            <h2 id="guide-title">New here? Three steps</h2>
+            <button type="button" className="button" onClick={onDismissGuide}>
+              Got it
+            </button>
+          </div>
+          <ol className="guide-steps">
+            <li>
+              <strong>Read the status line.</strong> It tells you whether anything
+              needs your attention right now.
+            </li>
+            <li>
+              <strong>Open the top alert in Needs attention.</strong> It explains what
+              happened, why it scored what it did, and what to do.
+            </li>
+            <li>
+              <strong>Mark it as resolved</strong> once you have dealt with it. Look for
+              the <span className="guide-q">?</span> buttons if a term is unfamiliar.
+            </li>
+          </ol>
+        </section>
+      )}
+
+      {status && (
+        <section className={`status-line tone-${status.tone}`} role="status">
+          <span className="status-line-icon" aria-hidden="true">
+            <Icon name={status.tone === 'low' ? 'check' : 'alerts'} size={20} />
+          </span>
+          <div>
+            <p className="status-line-title">{status.title}</p>
+            <p className="status-line-text">{status.text}</p>
+          </div>
+          {openAlerts > 0 && (
+            <button
+              type="button"
+              className="button status-line-action"
+              onClick={() => {
+                const first = queue[0];
+                if (first) onOpen(first);
+                else onNavigate('alerts');
+              }}
+            >
+              Review top alert
+            </button>
+          )}
+        </section>
+      )}
+
       <Figures
         label="Figures for the selected period"
         items={[
@@ -109,7 +191,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
             pill: rangeInfo.label,
             tone: 'accent',
             value: period?.events,
-            note: 'Logins and password resets',
+            note: 'Sign-ins and password resets',
           },
           {
             label: 'Failed logins',
@@ -117,53 +199,42 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
             pill: rangeInfo.label,
             tone: 'high',
             value: period?.failedLogins,
-            note: 'Failed login attempts',
+            note: 'Wrong password or unknown account',
+            help: HELP.failedLogins,
             bar: hasData ? failedShare : undefined,
-            barLabel: 'of all events were failed logins',
+            barLabel: 'of all events',
           },
           {
             label: 'Alerts',
             icon: 'flag',
-            pill: hasData ? `${period.openAlerts ?? 0} open` : rangeInfo.label,
+            pill: hasData ? `${openAlerts} open` : rangeInfo.label,
             tone: 'accent',
             value: period?.alerts,
             note: 'Raised by the detection rules',
-            bar: hasData ? severeShare : undefined,
-            barLabel: 'of alerts are High or Critical',
+            help: HELP.alerts,
           },
           {
             label: 'Critical alerts',
             icon: 'critical',
             pill: !hasData
               ? rangeInfo.label
-              : period.openCritical
-                ? `${period.openCritical} open`
+              : openCritical
+                ? `${openCritical} open`
                 : critical
                   ? 'All resolved'
                   : 'None',
-            tone: !hasData ? 'neutral' : period.openCritical ? 'critical' : 'low',
+            tone: !hasData ? 'neutral' : openCritical ? 'critical' : 'low',
             value: hasData ? critical : undefined,
             note: 'Score of 75 or more',
+            help: HELP.critical,
             bar: hasData ? criticalShare : undefined,
-            barLabel: 'of all alerts are Critical',
-          },
-          {
-            label: 'Threats awaiting scoring',
-            icon: 'pending',
-            pill: !hasData ? 'Waiting' : pending ? 'Recovering' : 'All scored',
-            tone: !hasData ? 'neutral' : pending ? 'medium' : 'low',
-            value: pending,
-            note: pending
-              ? 'Recovery runs every 60 seconds'
-              : 'Detected threats without an alert',
-            bar: hasData ? scoredShare : undefined,
-            barLabel: 'of detected threats have an alert',
+            barLabel: 'of all alerts',
           },
         ]}
       />
 
       <div className="overview-grid">
-        <Section title="Risk levels" description={`Alerts in ${rangeInfo.sentence}.`}>
+        <Section title="Risk levels" description={`Alerts in ${rangeInfo.sentence}.`} help={HELP.riskLevels}>
           <RiskLevels distribution={period?.riskDistribution} />
         </Section>
 
@@ -222,8 +293,8 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
         <Section title="Alerts by rule" description={`Alerts in ${rangeInfo.sentence}.`}>
           <RuleCounts counts={period?.alertsByThreatType} rules={RULES} />
           <p className="side-note">
-            Failed Login Burst is an early warning. Brute Force, Password Spraying and
-            Suspicious Privileged Login map to MITRE ATT&amp;CK techniques.
+            Select <span className="guide-q">?</span> next to a rule to see what it
+            detects in plain words.
           </p>
         </Section>
       </div>
