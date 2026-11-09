@@ -42,34 +42,194 @@ app.get('/api/risk-modifiers', async (req, res) => {
   }
 });
 
+// Dashboard summary. Read-only.
+//
+// Query parameter `range` selects the reporting period for the counts and the
+// activity chart: 24h, 7d, 30d or all (default 7d). The top-level totalEvents,
+// totalThreats, totalAlerts and riskDistribution fields are always all-time,
+// as before, so older clients keep working.
+//
+// Period figures place events by event_timestamp and alerts by the end of
+// their threat's detection window (when the suspicious activity happened).
+// For live traffic this is effectively when the alert was raised; for
+// back-dated test events it keeps the alert on the day the activity occurred.
+const SUMMARY_RANGES = {
+  '24h': { buckets: 24, unit: 'hour', label: 'Last 24 hours' },
+  '7d': { buckets: 7, unit: 'day', label: 'Last 7 days' },
+  '30d': { buckets: 30, unit: 'day', label: 'Last 30 days' },
+  all: { buckets: null, unit: 'day', label: 'All time' }
+};
+const DISPLAY_TIME_ZONE = 'Asia/Kuala_Lumpur';
+
 app.get('/api/dashboard/summary', async (req, res) => {
+  const rangeKey = Object.prototype.hasOwnProperty.call(SUMMARY_RANGES, req.query.range)
+    ? req.query.range
+    : '7d';
+  const range = SUMMARY_RANGES[rangeKey];
+
   try {
-    const [eventsResult, threatsResult, alertsResult, riskResult] =
-      await Promise.all([
-        pool.query(
-          'SELECT COUNT(*)::int AS total_events FROM authentication_events'
-        ),
-        pool.query(
-          'SELECT COUNT(*)::int AS total_threats FROM detected_threats'
-        ),
-        pool.query(
-          'SELECT COUNT(*)::int AS total_alerts FROM alerts'
-        ),
-        pool.query(`
+    // Start of the selected period, aligned to whole hours or days in the
+    // display time zone so the counts match the activity chart. For example,
+    // "Last 7 days" is today plus the previous 6 calendar days.
+    // null means all time.
+    const since = range.buckets
+      ? (
+          await pool.query(
+            `SELECT (date_trunc($1, now() AT TIME ZONE $2)
+                     - ($3 || ' ' || $1)::interval) AT TIME ZONE $2 AS since`,
+            [range.unit, DISPLAY_TIME_ZONE, String(range.buckets - 1)]
+          )
+        ).rows[0].since
+      : null;
+
+    const [
+      allTimeResult,
+      riskResult,
+      periodResult,
+      periodRiskResult,
+      threatTypeResult,
+      activityResult
+    ] = await Promise.all([
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM authentication_events) AS total_events,
+          (SELECT COUNT(*)::int FROM detected_threats) AS total_threats,
+          (SELECT COUNT(*)::int FROM alerts) AS total_alerts,
+          (SELECT COUNT(*)::int
+             FROM detected_threats t
+            WHERE NOT EXISTS (SELECT 1 FROM alerts a WHERE a.threat_id = t.threat_id)
+          ) AS pending_scoring
+      `),
+      pool.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE risk_level = 'Critical')::int AS critical,
+          COUNT(*) FILTER (WHERE risk_level = 'High')::int AS high,
+          COUNT(*) FILTER (WHERE risk_level = 'Medium')::int AS medium,
+          COUNT(*) FILTER (WHERE risk_level = 'Low')::int AS low
+        FROM alerts
+      `),
+      pool.query(
+        `
+        SELECT
+          (SELECT COUNT(*)::int FROM authentication_events
+            WHERE $1::timestamptz IS NULL OR event_timestamp >= $1) AS events,
+          (SELECT COUNT(*)::int FROM authentication_events
+            WHERE login_status = 'failed'
+              AND ($1::timestamptz IS NULL OR event_timestamp >= $1)) AS failed_logins,
+          (SELECT COUNT(*)::int FROM detected_threats
+            WHERE $1::timestamptz IS NULL OR detected_at >= $1) AS threats,
+          (SELECT COUNT(*)::int FROM alerts a
+             JOIN detected_threats t ON t.threat_id = a.threat_id
+            WHERE $1::timestamptz IS NULL OR t.detection_window_end >= $1) AS alerts
+        `,
+        [since]
+      ),
+      pool.query(
+        `
+        SELECT
+          COUNT(*) FILTER (WHERE risk_level = 'Critical')::int AS critical,
+          COUNT(*) FILTER (WHERE risk_level = 'High')::int AS high,
+          COUNT(*) FILTER (WHERE risk_level = 'Medium')::int AS medium,
+          COUNT(*) FILTER (WHERE risk_level = 'Low')::int AS low
+        FROM alerts a
+        JOIN detected_threats t ON t.threat_id = a.threat_id
+        WHERE $1::timestamptz IS NULL OR t.detection_window_end >= $1
+        `,
+        [since]
+      ),
+      pool.query(
+        `
+        SELECT t.threat_type, COUNT(*)::int AS alerts
+        FROM alerts a
+        JOIN detected_threats t ON t.threat_id = a.threat_id
+        WHERE $1::timestamptz IS NULL OR t.detection_window_end >= $1
+        GROUP BY t.threat_type
+        `,
+        [since]
+      ),
+      pool.query(
+        `
+        WITH bounds AS (
           SELECT
-            COUNT(*) FILTER (WHERE risk_level = 'Critical')::int AS critical,
-            COUNT(*) FILTER (WHERE risk_level = 'High')::int AS high,
-            COUNT(*) FILTER (WHERE risk_level = 'Medium')::int AS medium,
-            COUNT(*) FILTER (WHERE risk_level = 'Low')::int AS low
-          FROM alerts
-        `)
-      ]);
+            date_trunc($3, COALESCE($1::timestamptz,
+              (SELECT LEAST(
+                 (SELECT MIN(event_timestamp) FROM authentication_events),
+                 (SELECT MIN(detection_window_end) FROM detected_threats)
+               )),
+              now()) AT TIME ZONE $2) AS first_bucket,
+            date_trunc($3, now() AT TIME ZONE $2) AS last_bucket
+        ),
+        buckets AS (
+          SELECT generate_series(
+                   GREATEST(first_bucket, last_bucket - ('119 ' || $3)::interval),
+                   last_bucket,
+                   ('1 ' || $3)::interval
+                 ) AS bucket
+          FROM bounds
+        ),
+        event_counts AS (
+          SELECT date_trunc($3, event_timestamp AT TIME ZONE $2) AS bucket,
+                 COUNT(*) FILTER (WHERE login_status = 'failed')::int AS failed,
+                 COUNT(*) FILTER (WHERE login_status = 'success')::int AS succeeded
+          FROM authentication_events
+          WHERE event_timestamp >= (SELECT MIN(bucket) FROM buckets) AT TIME ZONE $2
+          GROUP BY 1
+        ),
+        alert_counts AS (
+          SELECT date_trunc($3, t.detection_window_end AT TIME ZONE $2) AS bucket,
+                 COUNT(*)::int AS alerts
+          FROM alerts a
+          JOIN detected_threats t ON t.threat_id = a.threat_id
+          WHERE t.detection_window_end >= (SELECT MIN(bucket) FROM buckets) AT TIME ZONE $2
+          GROUP BY 1
+        )
+        SELECT to_char(b.bucket, 'YYYY-MM-DD"T"HH24:MI:SS') AS bucket,
+               COALESCE(e.failed, 0) AS failed,
+               COALESCE(e.succeeded, 0) AS succeeded,
+               COALESCE(a.alerts, 0) AS alerts
+        FROM buckets b
+        LEFT JOIN event_counts e ON e.bucket = b.bucket
+        LEFT JOIN alert_counts a ON a.bucket = b.bucket
+        ORDER BY b.bucket
+        `,
+        [since, DISPLAY_TIME_ZONE, range.unit]
+      )
+    ]);
+
+    const allTime = allTimeResult.rows[0];
+    const period = periodResult.rows[0];
 
     res.json({
-      totalEvents: eventsResult.rows[0].total_events,
-      totalThreats: threatsResult.rows[0].total_threats,
-      totalAlerts: alertsResult.rows[0].total_alerts,
-      riskDistribution: riskResult.rows[0]
+      // All-time fields (unchanged meaning).
+      totalEvents: allTime.total_events,
+      totalThreats: allTime.total_threats,
+      totalAlerts: allTime.total_alerts,
+      riskDistribution: riskResult.rows[0],
+
+      // Threats that have no alert yet. Normally 0; the reconciliation
+      // service creates the missing alerts.
+      pendingScoring: allTime.pending_scoring,
+
+      // Period fields for the selected range.
+      range: {
+        key: rangeKey,
+        label: range.label,
+        since,
+        unit: range.unit,
+        timeZone: DISPLAY_TIME_ZONE
+      },
+      period: {
+        events: period.events,
+        failedLogins: period.failed_logins,
+        threats: period.threats,
+        alerts: period.alerts,
+        riskDistribution: periodRiskResult.rows[0],
+        alertsByThreatType: Object.fromEntries(
+          threatTypeResult.rows.map((row) => [row.threat_type, row.alerts])
+        )
+      },
+      activity: activityResult.rows,
+      generatedAt: new Date().toISOString()
     });
   } catch (error) {
     console.error('Failed to fetch dashboard summary:', error.message);
@@ -78,8 +238,6 @@ app.get('/api/dashboard/summary', async (req, res) => {
     });
   }
 });
-
-
 
 app.get('/api/alerts', async (req, res) => {
   try {
@@ -103,7 +261,9 @@ app.get('/api/alerts', async (req, res) => {
         t.primary_username,
         t.source_ip,
         t.event_count,
-        t.detected_at
+        t.detected_at,
+        t.detection_window_start,
+        t.detection_window_end
       
       FROM alerts a
       INNER JOIN detected_threats t

@@ -1,0 +1,636 @@
+import { useMemo, useState } from 'react';
+import {
+  ActivityChart,
+  AlertTable,
+  Figures,
+  Notice,
+  RiskBadge,
+  RiskLevels,
+  RuleCounts,
+  ScoreBar,
+  Section,
+} from './components.jsx';
+import {
+  MODIFIER_INFO,
+  RANGES,
+  RISK_LEVELS,
+  RULES,
+  RULES_BY_CODE,
+  formatDateTime,
+  plural,
+  riskLevelFor,
+  ruleName,
+} from './lib.js';
+
+function PageHead({ title, children, actions }) {
+  return (
+    <header className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {actions}
+    </header>
+  );
+}
+
+function RangePicker({ value, onChange }) {
+  return (
+    <div className="segmented" role="group" aria-label="Reporting period">
+      {RANGES.map((range) => (
+        <button
+          key={range.key}
+          type="button"
+          aria-pressed={value === range.key}
+          onClick={() => onChange(range.key)}
+        >
+          {range.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Overview                                                            */
+/* ------------------------------------------------------------------ */
+
+export function OverviewPage({ summary, summaryError, alerts, alertsError, range, onRange, onOpen, onNavigate }) {
+  const rangeInfo = RANGES.find((r) => r.key === range) ?? RANGES[1];
+  const period = summary?.period;
+
+  // Highest score first, then most recent, within the selected period.
+  // Drawn from the latest 50 alerts returned by the API.
+  const since = summary?.range?.since ? new Date(summary.range.since) : null;
+  const queue = useMemo(
+    () =>
+      alerts
+        .filter((a) => !since || new Date(a.detection_window_end || a.created_at) >= since)
+        .sort(
+          (a, b) =>
+            b.final_score - a.final_score ||
+            new Date(b.created_at) - new Date(a.created_at)
+        )
+        .slice(0, 5),
+    [alerts, since?.getTime()]
+  );
+
+  const pending = summary?.pendingScoring;
+
+  return (
+    <>
+      <PageHead
+        title="Overview"
+        actions={<RangePicker value={range} onChange={onRange} />}
+      >
+        Authentication activity and alerts for {rangeInfo.sentence}.
+      </PageHead>
+
+      {summaryError && <Notice>{summaryError}</Notice>}
+
+      <Figures
+        label="Figures for the selected period"
+        items={[
+          { label: 'Authentication events', value: period?.events },
+          { label: 'Failed logins', value: period?.failedLogins },
+          { label: 'Alerts', value: period?.alerts },
+          {
+            label: 'Critical alerts',
+            value: period?.riskDistribution?.critical,
+            tone: period?.riskDistribution?.critical ? 'critical' : undefined,
+          },
+          {
+            label: 'Threats awaiting scoring',
+            value: pending,
+            tone: pending ? 'warning' : undefined,
+            note: pending
+              ? 'Recovery runs every 60 seconds.'
+              : 'Every detected threat has an alert.',
+          },
+        ]}
+      />
+
+      <div className="overview-grid">
+        <Section
+          className="queue-section"
+          title="Needs attention"
+          description={`Highest-scoring alerts in ${rangeInfo.sentence}.`}
+          actions={
+            <button type="button" className="text-button" onClick={() => onNavigate('alerts')}>
+              All alerts
+            </button>
+          }
+        >
+          {alertsError && <Notice>{alertsError}</Notice>}
+          {!alertsError && queue.length === 0 && (
+            <p className="empty">
+              {alerts.length === 0
+                ? 'No alerts yet. Alerts appear here when a detection rule matches.'
+                : `No alerts in ${rangeInfo.sentence}. Choose a longer period to see earlier ones.`}
+            </p>
+          )}
+          <ol className="queue">
+            {queue.map((alert) => {
+              const level = riskLevelFor(alert.final_score);
+              return (
+                <li key={alert.alert_id} className={`queue-item risk-${level.key}`}>
+                  <button type="button" className="queue-button" onClick={() => onOpen(alert)}>
+                    <span className="queue-score">{alert.final_score}</span>
+                    <span className="queue-main">
+                      <span className="queue-title">
+                        {ruleName(alert.threat_type)}
+                        <RiskBadge level={alert.risk_level} />
+                      </span>
+                      <span className="queue-meta">
+                        {alert.primary_username || 'Several accounts'}
+                        {alert.source_ip ? `, ${alert.source_ip}` : ''}
+                        {', '}
+                        {formatDateTime(alert.detection_window_end || alert.created_at)}
+                      </span>
+                      <ScoreBar
+                        base={alert.base_score}
+                        modifiers={alert.modifier_total}
+                        final={alert.final_score}
+                      />
+                      <span className="queue-sum">
+                        Base {alert.base_score}
+                        {Number(alert.modifier_total) > 0
+                          ? ` + ${alert.modifier_total} context`
+                          : ', no context added'}
+                        {Number(alert.base_score) + Number(alert.modifier_total) > 100
+                          ? ', capped at 100'
+                          : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </Section>
+
+        <div className="overview-side">
+          <Section title="Risk levels" description={`Alerts in ${rangeInfo.sentence}.`}>
+            <RiskLevels distribution={period?.riskDistribution} />
+          </Section>
+          <Section title="Alerts by detection rule" description={`Alerts in ${rangeInfo.sentence}.`}>
+            <RuleCounts counts={period?.alertsByThreatType} rules={RULES} />
+          </Section>
+        </div>
+      </div>
+
+      <Section
+        title="Activity"
+        description={`Logins per ${summary?.range?.unit === 'hour' ? 'hour' : 'day'}, Malaysia time.${range === 'all' ? ' Shows up to the latest 120 days.' : ''}`}
+      >
+        <ActivityChart buckets={summary?.activity} unit={summary?.range?.unit} />
+      </Section>
+
+      <Section
+        title="Latest alerts"
+        actions={
+          <button type="button" className="text-button" onClick={() => onNavigate('alerts')}>
+            All alerts
+          </button>
+        }
+      >
+        {alerts.length > 0 ? (
+          <AlertTable alerts={alerts.slice(0, 8)} onOpen={onOpen} columns="compact" />
+        ) : (
+          !alertsError && <p className="empty">No alerts yet.</p>
+        )}
+      </Section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Alerts                                                              */
+/* ------------------------------------------------------------------ */
+
+export function AlertsPage({ alerts, alertsError, onOpen }) {
+  const [level, setLevel] = useState('all');
+  const [rule, setRule] = useState('all');
+
+  const counts = useMemo(() => {
+    const c = { all: alerts.length, early: 0 };
+    RISK_LEVELS.forEach((l) => {
+      c[l.key] = 0;
+    });
+    alerts.forEach((a) => {
+      c[String(a.risk_level).toLowerCase()] += 1;
+      if (a.is_early_warning) c.early += 1;
+    });
+    return c;
+  }, [alerts]);
+
+  const shown = alerts.filter(
+    (a) =>
+      (level === 'all' || String(a.risk_level).toLowerCase() === level) &&
+      (rule === 'all' || a.threat_type === rule)
+  );
+
+  return (
+    <>
+      <PageHead title="Alerts">
+        Select an alert to see how its score was built and what to do next.
+      </PageHead>
+
+      <Figures
+        label="Alert counts"
+        items={[
+          { label: 'Alerts shown', value: counts.all, note: 'Up to the latest 50' },
+          { label: 'Critical', value: counts.critical, tone: counts.critical ? 'critical' : undefined },
+          { label: 'High', value: counts.high },
+          { label: 'Early warnings', value: counts.early },
+        ]}
+      />
+
+      <Section
+        title={plural(shown.length, 'alert')}
+        actions={
+          <div className="filters">
+            <label>
+              <span>Risk</span>
+              <select value={level} onChange={(e) => setLevel(e.target.value)}>
+                <option value="all">All levels</option>
+                {RISK_LEVELS.map((l) => (
+                  <option key={l.key} value={l.key}>{l.label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Rule</span>
+              <select value={rule} onChange={(e) => setRule(e.target.value)}>
+                <option value="all">All rules</option>
+                {RULES.map((r) => (
+                  <option key={r.code} value={r.code}>{r.name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+      >
+        {alertsError ? (
+          <Notice>{alertsError}</Notice>
+        ) : shown.length === 0 ? (
+          <p className="empty">
+            {alerts.length === 0 ? 'No alerts yet.' : 'No alerts match these filters.'}
+          </p>
+        ) : (
+          <AlertTable alerts={shown} onOpen={onOpen} />
+        )}
+      </Section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Authentication events                                               */
+/* ------------------------------------------------------------------ */
+
+export function EventsPage({ events, eventsError }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+
+  const term = search.trim().toLowerCase();
+  const shown = events.filter((event) => {
+    const matchesSearch =
+      !term ||
+      (event.username || '').toLowerCase().includes(term) ||
+      (event.source_ip || '').toLowerCase().includes(term) ||
+      (event.device_id || '').toLowerCase().includes(term);
+    const matchesStatus =
+      status === 'all' ||
+      (status === 'reset' ? event.event_type === 'password_reset' : event.login_status === status);
+    return matchesSearch && matchesStatus;
+  });
+
+  const failed = events.filter((e) => e.login_status === 'failed').length;
+  const succeeded = events.filter((e) => e.login_status === 'success').length;
+  const unknownDevice = events.filter((e) => e.is_known_device === false).length;
+
+  return (
+    <>
+      <PageHead title="Authentication events">
+        Every login and password reset reported by the monitored application. Device and
+        off-hours flags are worked out by AuthGuard when the event arrives.
+      </PageHead>
+
+      <Figures
+        label="Event counts"
+        items={[
+          { label: 'Events shown', value: events.length, note: 'Up to the latest 200' },
+          { label: 'Successful logins', value: succeeded },
+          { label: 'Failed logins', value: failed },
+          { label: 'From unknown devices', value: unknownDevice },
+        ]}
+      />
+
+      <Section
+        title={`${shown.length} of ${plural(events.length, 'event')}`}
+        actions={
+          <div className="filters">
+            <label className="search">
+              <span>Search</span>
+              <input
+                type="search"
+                placeholder="Username, IP or device"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <label>
+              <span>Show</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="all">All events</option>
+                <option value="success">Successful logins</option>
+                <option value="failed">Failed logins</option>
+                <option value="reset">Password resets</option>
+              </select>
+            </label>
+          </div>
+        }
+      >
+        {eventsError ? (
+          <Notice>{eventsError}</Notice>
+        ) : shown.length === 0 ? (
+          <p className="empty">
+            {events.length === 0 ? 'No events recorded yet.' : 'No events match your search.'}
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Source IP</th>
+                  <th scope="col">Device</th>
+                  <th scope="col">Context</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((event) => (
+                  <tr key={event.event_id}>
+                    <td className="nowrap">{formatDateTime(event.event_timestamp)}</td>
+                    <td>
+                      {event.username || '—'}
+                      {event.user_role === 'privileged' && <span className="tag">Privileged</span>}
+                    </td>
+                    <td>
+                      {event.event_type === 'password_reset' ? (
+                        'Password reset'
+                      ) : (
+                        <span className={`outcome outcome-${event.login_status}`}>
+                          {event.login_status === 'success' ? 'Login succeeded' : 'Login failed'}
+                        </span>
+                      )}
+                    </td>
+                    <td className="mono">{event.source_ip || '—'}</td>
+                    <td className="mono device">{event.device_id || '—'}</td>
+                    <td className="context">
+                      {event.is_known_device === false && <span className="tag">Unknown device</span>}
+                      {event.is_off_hours && <span className="tag">Off-hours</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Detection rules                                                     */
+/* ------------------------------------------------------------------ */
+
+export function RulesPage() {
+  return (
+    <>
+      <PageHead title="Detection rules">
+        AuthGuard checks every failed login and every successful privileged login against
+        these four rules. Windows look back five minutes from each event, including both ends.
+      </PageHead>
+
+      <Section>
+        <div className="table-wrap">
+          <table className="table rules-table">
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Matches when</th>
+                <th scope="col">Window</th>
+                <th scope="col" className="num">Base score</th>
+                <th scope="col">Starts at</th>
+                <th scope="col">MITRE ATT&amp;CK</th>
+              </tr>
+            </thead>
+            <tbody>
+              {RULES.map((rule) => (
+                <tr key={rule.code}>
+                  <td>
+                    <strong>{rule.name}</strong>
+                    <span className="cell-note">{rule.note}</span>
+                  </td>
+                  <td>{rule.condition}</td>
+                  <td className="nowrap">{rule.window}</td>
+                  <td className="num strong">{rule.baseScore}</td>
+                  <td><RiskBadge level={riskLevelFor(rule.baseScore).label} /></td>
+                  <td>
+                    {rule.mitre ? (
+                      <>
+                        <span className="mono">{rule.mitre.id}</span>
+                        <span className="muted"> {rule.mitre.name}</span>
+                      </>
+                    ) : (
+                      <span className="muted">None (early warning)</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Things to know">
+        <ul className="plain-list">
+          <li>
+            A single-source attack first matches Failed Login Burst (at 3 failures) and then
+            Brute Force (at 5), so it produces an early warning followed by a higher-risk alert.
+          </li>
+          <li>
+            When a new match shares events with an open threat of the same type, the events join
+            that threat, so one alert can cover an attack that lasts longer than five minutes.
+          </li>
+          <li>
+            Spraying spread across many IP addresses, and attacks slow enough that fewer attempts
+            than the threshold fall inside any five minutes, are not detected by these rules.
+          </li>
+          <li>Thresholds are configurable constants. They have not been tuned on real traffic.</li>
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Risk scoring                                                        */
+/* ------------------------------------------------------------------ */
+
+export function ScoringPage({ modifiers, modifiersError, onRetry }) {
+  const [ruleCode, setRuleCode] = useState('brute_force');
+  const [selected, setSelected] = useState(['off_hours_login']);
+
+  const rule = RULES_BY_CODE[ruleCode];
+  const usable = modifiers.filter(
+    (m) => MODIFIER_INFO[m.modifier_code]?.applied !== false
+  );
+  const applied = usable.filter(
+    (m) => selected.includes(m.modifier_code) && !rule.excludedModifiers.includes(m.modifier_code)
+  );
+  const modifierTotal = applied.reduce((n, m) => n + Number(m.weight), 0);
+  const raw = rule.baseScore + modifierTotal;
+  const final = Math.min(100, raw);
+  const level = riskLevelFor(final);
+
+  return (
+    <>
+      <PageHead title="Risk scoring">
+        Each alert starts from its rule&apos;s base score. Contextual modifiers found in the
+        threat&apos;s events are added, and the total is capped at 100.
+      </PageHead>
+
+      <Section className="formula-section">
+        <p className="formula">
+          Final score = min(100, base score + sum of applicable modifiers)
+        </p>
+        <ul className="level-scale">
+          {[...RISK_LEVELS].reverse().map((l, i, arr) => (
+            <li key={l.key}>
+              <RiskBadge level={l.label} />
+              <span className="mono">
+                {l.min}–{i < arr.length - 1 ? arr[i + 1].min - 1 : 100}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section
+        title="Contextual modifiers"
+        description="Weights are read from the risk_modifiers table in the database."
+      >
+        {modifiersError ? (
+          <Notice>
+            {modifiersError}{' '}
+            <button type="button" className="text-button" onClick={onRetry}>
+              Try again
+            </button>
+          </Notice>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Modifier</th>
+                  <th scope="col" className="num">Weight</th>
+                  <th scope="col">Added when</th>
+                  <th scope="col">Why it matters</th>
+                </tr>
+              </thead>
+              <tbody>
+                {modifiers.map((m) => {
+                  const info = MODIFIER_INFO[m.modifier_code];
+                  return (
+                    <tr key={m.modifier_code} className={info?.applied === false ? 'is-inactive' : ''}>
+                      <td>
+                        <strong>{info?.title ?? m.modifier_code}</strong>
+                        <span className="cell-note mono">{m.modifier_code}</span>
+                        {info?.applied === false && <span className="tag">Not applied yet</span>}
+                      </td>
+                      <td className="num strong">+{m.weight}</td>
+                      <td>{info?.trigger ?? m.description}</td>
+                      <td>{info?.why ?? ''}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Try a score"
+        description="Pick a rule and the context you want to test. This does not create an alert."
+      >
+        <div className="calculator">
+          <fieldset>
+            <legend>Rule</legend>
+            {RULES.map((r) => (
+              <label key={r.code} className="choice">
+                <input
+                  type="radio"
+                  name="calc-rule"
+                  value={r.code}
+                  checked={ruleCode === r.code}
+                  onChange={() => setRuleCode(r.code)}
+                />
+                <span>{r.name}</span>
+                <span className="choice-value">{r.baseScore}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset>
+            <legend>Context</legend>
+            {usable.map((m) => {
+              const excluded = rule.excludedModifiers.includes(m.modifier_code);
+              return (
+                <label key={m.modifier_code} className={`choice ${excluded ? 'is-excluded' : ''}`}>
+                  <input
+                    type="checkbox"
+                    disabled={excluded}
+                    checked={!excluded && selected.includes(m.modifier_code)}
+                    onChange={(e) =>
+                      setSelected((current) =>
+                        e.target.checked
+                          ? [...current, m.modifier_code]
+                          : current.filter((c) => c !== m.modifier_code)
+                      )
+                    }
+                  />
+                  <span>
+                    {MODIFIER_INFO[m.modifier_code]?.title ?? m.modifier_code}
+                    {excluded && <span className="cell-note">Already part of this rule, so not added again</span>}
+                  </span>
+                  <span className="choice-value">+{m.weight}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+
+          <div className="calc-result" aria-live="polite">
+            <div className={`score-final risk-${level.key}`}>
+              <span className="score-final-number">{final}</span>
+              <span className="score-final-of">/100</span>
+              <RiskBadge level={level.label} />
+            </div>
+            <ScoreBar base={rule.baseScore} modifiers={modifierTotal} final={final} size="large" />
+            <p className="calc-sum">
+              {rule.baseScore}
+              {applied.map((m) => ` + ${m.weight}`).join('')} = {raw}
+              {raw > 100 ? ', capped at 100' : ''}
+            </p>
+          </div>
+        </div>
+      </Section>
+    </>
+  );
+}
