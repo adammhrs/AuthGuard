@@ -63,75 +63,76 @@ passwordToggle.addEventListener('click', () => {
 
 
 
-const accessPanel = document.getElementById('access-panel');
 const loginPanel = document.getElementById('login-panel');
+const resetPanel = document.getElementById('reset-panel');
 
 const standardAccessButton = document.getElementById('standard-access');
 const privilegedAccessButton = document.getElementById('privileged-access');
-const backToAccessButton = document.getElementById('back-to-access');
-
-const loginHeading = document.getElementById('login-heading');
 const loginDescription = document.getElementById('login-description');
 
-function openLogin(accessType) {
+// Selected account type, sent with each sign-in. The backend refuses a
+// correct password if the account does not match the selected type.
+let currentAccessType = 'standard';
+
+function setAccessType(accessType) {
   currentAccessType = accessType;
-
-  accessPanel.hidden = true;
-  loginPanel.hidden = false;
-
   const isPrivileged = accessType === 'privileged';
 
-  // Keep the rest of your existing function unchanged.
-
-  loginHeading.textContent = isPrivileged
-    ? 'Privileged sign-in'
-    : 'Standard sign-in';
+  standardAccessButton.setAttribute('aria-pressed', String(!isPrivileged));
+  privilegedAccessButton.setAttribute('aria-pressed', String(isPrivileged));
 
   loginDescription.textContent = isPrivileged
-    ? 'For administrators and IT managers, such as admin or itmanager.'
-    : 'Sign in with a standard staff account, such as alice or bob.';
+    ? 'Administrators and IT managers, such as admin or itmanager.'
+    : 'Standard staff accounts, such as alice or bob.';
 
-  document.getElementById('login-username').value = '';
   document.getElementById('login-password').value = '';
-  document.getElementById('login-result').textContent = '';
-
-  loginPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const result = document.getElementById('login-result');
+  result.textContent = '';
+  result.classList.remove('success', 'error');
 }
 
-standardAccessButton.addEventListener('click', () => {
-  openLogin('standard');
-});
+standardAccessButton.addEventListener('click', () => setAccessType('standard'));
+privilegedAccessButton.addEventListener('click', () => setAccessType('privileged'));
 
-privilegedAccessButton.addEventListener('click', () => {
-  openLogin('privileged');
-});
+// Switch the left side of the card between signing in and password reset.
+const panelSwitch = document.getElementById('panel-switch');
+const sideTitle = document.getElementById('side-title');
+const sideText = document.getElementById('side-text');
 
-backToAccessButton.addEventListener('click', () => {
-  loginPanel.hidden = true;
-  accessPanel.hidden = false;
-
-  document.getElementById('login-password').value = '';
-  accessPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
-
-
-const resetPanel = document.getElementById('reset-panel');
-
-document.getElementById('show-reset').addEventListener('click', () => {
+function showReset() {
   document.getElementById('reset-username').value =
     document.getElementById('login-username').value.trim();
-
-  document.getElementById('reset-result').textContent = '';
-  document.getElementById('reset-result').classList.remove('success', 'error');
+  const result = document.getElementById('reset-result');
+  result.textContent = '';
+  result.classList.remove('success', 'error');
 
   loginPanel.hidden = true;
   resetPanel.hidden = false;
-});
+  sideTitle.textContent = 'Locked out?';
+  sideText.textContent =
+    'Password resets are recorded by AuthGuard as events too. In this demo the account gets a new random password until the app restarts.';
+  panelSwitch.textContent = 'Back to sign in';
+}
 
-document.getElementById('back-to-login').addEventListener('click', () => {
+function showLogin() {
   resetPanel.hidden = true;
   loginPanel.hidden = false;
+  sideTitle.textContent = 'Welcome back';
+  sideText.textContent =
+    'Every sign-in on this portal is sent to AuthGuard. Get the password wrong three times and watch the dashboard raise an early warning.';
+  panelSwitch.textContent = 'Reset a password';
+}
+
+document.getElementById('show-reset').addEventListener('click', showReset);
+document.getElementById('back-to-login').addEventListener('click', showLogin);
+panelSwitch.addEventListener('click', () => {
+  if (resetPanel.hidden) showReset();
+  else showLogin();
+});
+
+// "Open testing tools" on the right panel opens the tools section.
+document.querySelector('.art-link').addEventListener('click', () => {
+  document.getElementById('testing-tools').open = true;
 });
 
 // NOTE: these demo passwords mirror monitored-app/backend/data/accounts.js.
@@ -245,7 +246,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     
       } else if (data?.error === 'access_type_mismatch') {
         showResult(resultEl, {
-          message: 'This account does not match the selected access type. Please go back and choose the correct account type.'
+          message: 'This account does not match the selected account type. Switch between Standard and Privileged above, then try again.'
         }, true);
       } else {
         showResult(resultEl, {

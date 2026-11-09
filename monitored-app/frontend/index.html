@@ -13,291 +13,220 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="layout">
-    <!-- Brand panel: explains what this simulated site is for -->
-    <aside class="brand-panel">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/></svg>
-        </span>
-        <span>
-          <span class="brand-name">AuthGuard</span>
-          <span class="brand-caption">Test portal</span>
-        </span>
-      </div>
+  <main class="page">
+    <div class="shell">
+      <!-- Left: sign-in and password reset -->
+      <section class="form-side">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/></svg>
+          </span>
+          <span class="brand-name">AuthGuard <span>test portal</span></span>
+        </div>
 
-      <div class="brand-copy">
-        <span class="badge badge-sim">Simulated environment</span>
-        <h1>Sign in to the monitored application</h1>
-        <p>
-          This is a controlled test site. Every sign-in and password reset here is
-          sent to the AuthGuard monitoring platform, which checks it against four
-          detection rules and scores any threat it finds.
-        </p>
+        <!-- Sign in -->
+        <div class="form-panel" id="login-panel" aria-labelledby="login-heading">
+          <h1 id="login-heading">Sign in</h1>
 
-        <ul class="facts">
-          <li>
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/></svg>
-            </span>
-            Successful and failed sign-ins are recorded
-          </li>
-          <li>
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v11H5zM2 19h20"/></svg>
-            </span>
-            Your browser gets its own device ID
-          </li>
-          <li>
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
-            </span>
-            Off-hours means outside Mon–Fri, 09:00–17:00 Malaysia time
-          </li>
-        </ul>
-      </div>
-
-      <p class="brand-foot">Demo accounts only. Do not use real passwords.</p>
-    </aside>
-
-    <main class="content">
-      <div class="column">
-        <!-- Step 1: choose account type -->
-        <section class="card" id="access-panel" aria-labelledby="access-title">
-          <h2 id="access-title">Choose an account type</h2>
-          <p class="lead">Pick the kind of account you want to sign in with.</p>
-
-          <div class="options">
-            <button type="button" class="option" id="standard-access">
-              <span class="option-icon" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>
-              </span>
-              <span class="option-text">
-                <strong>Standard user</strong>
-                <span>Regular staff accounts such as alice or bob.</span>
-              </span>
-              <span class="option-arrow" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-              </span>
+          <div class="account-switch" role="group" aria-label="Account type">
+            <button type="button" id="standard-access" aria-pressed="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>
+              Standard
             </button>
-
-            <button type="button" class="option option-privileged" id="privileged-access">
-              <span class="option-icon" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              </span>
-              <span class="option-text">
-                <strong>Privileged access</strong>
-                <span>Administrators and IT managers. Sign-ins from a new device are flagged.</span>
-              </span>
-              <span class="option-arrow" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-              </span>
+            <button type="button" id="privileged-access" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Privileged
             </button>
           </div>
-        </section>
-
-        <!-- Step 2: sign in -->
-        <section class="card" id="login-panel" hidden aria-labelledby="login-heading">
-          <button type="button" class="back-link" id="back-to-access">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-            Change account type
-          </button>
-
-          <h2 id="login-heading">Sign in</h2>
-          <p class="lead" id="login-description"></p>
+          <p class="muted" id="login-description">Standard staff accounts, such as alice or bob.</p>
 
           <form id="login-form" class="form">
-            <label class="field">
-              <span class="field-label">Username</span>
-              <input
-                type="text"
-                id="login-username"
-                list="account-list"
-                placeholder="Enter your username"
-                autocomplete="username"
-                required
-              />
-            </label>
-
+            <label class="sr-only" for="login-username">Username</label>
+            <input
+              type="text"
+              id="login-username"
+              list="account-list"
+              placeholder="Username"
+              autocomplete="username"
+              required
+            />
             <datalist id="account-list"></datalist>
 
-            <label class="field">
-              <span class="field-label">Password</span>
-              <span class="password-field">
-                <input
-                  type="password"
-                  id="login-password"
-                  placeholder="Enter your password"
-                  autocomplete="current-password"
-                  required
-                />
-                <button
-                  type="button"
-                  class="password-toggle"
-                  id="toggle-login-password"
-                  aria-label="Show password"
-                  aria-pressed="false"
-                  title="Show password"
+            <label class="sr-only" for="login-password">Password</label>
+            <span class="password-field">
+              <input
+                type="password"
+                id="login-password"
+                placeholder="Password"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                id="toggle-login-password"
+                aria-label="Show password"
+                aria-pressed="false"
+                title="Show password"
+              >
+                <svg
+                  class="eye-icon"
+                  id="password-eye-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <svg
-                    class="eye-icon"
-                    id="password-eye-icon"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-                    <circle cx="12" cy="12" r="3"/>
-                  </svg>
-                </button>
-              </span>
-            </label>
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </span>
 
             <details class="advanced">
               <summary>Testing options</summary>
               <div class="advanced-body">
                 <label class="field">
-                  <span class="field-label">Simulated source IP</span>
-                  <input type="text" id="login-ip" placeholder="e.g. 192.168.1.50" />
-                  <span class="field-hint">Leave blank to use your real IP address.</span>
+                  <span>Simulated source IP</span>
+                  <input type="text" id="login-ip" placeholder="Leave blank to use your real IP" />
                 </label>
                 <label class="field">
-                  <span class="field-label">Simulated device ID</span>
-                  <input type="text" id="login-device" placeholder="e.g. device-001" />
-                  <span class="field-hint">Leave blank to use this browser's own device ID.</span>
+                  <span>Simulated device ID</span>
+                  <input type="text" id="login-device" placeholder="Leave blank to use this browser's ID" />
                 </label>
               </div>
             </details>
+
+            <button type="button" class="link-button" id="show-reset">Forgot your password?</button>
 
             <button type="submit" class="primary">Sign in</button>
           </form>
 
           <div id="login-result" class="result" aria-live="polite"></div>
-
-          <p class="card-foot">
-            <button type="button" class="link-button" id="show-reset">Forgot password?</button>
-          </p>
-        </section>
+        </div>
 
         <!-- Password reset -->
-        <section class="card" id="reset-panel" hidden aria-labelledby="reset-title">
-          <button type="button" class="back-link" id="back-to-login">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-            Back to sign in
-          </button>
-
-          <h2 id="reset-title">Reset your password</h2>
-          <p class="lead">
-            Sends a simulated password reset for an existing account. The reset is
-            recorded as an event, and the account is given a new random password, so it
-            cannot sign in with its demo password until the app restarts.
-          </p>
+        <div class="form-panel" id="reset-panel" hidden aria-labelledby="reset-title">
+          <h1 id="reset-title">Reset password</h1>
+          <p class="muted">Enter the account name. The reset is recorded as an event.</p>
 
           <form id="reset-form" class="form">
-            <label class="field">
-              <span class="field-label">Username</span>
-              <input
-                type="text"
-                id="reset-username"
-                list="account-list"
-                placeholder="Enter your username"
-                autocomplete="username"
-                required
-              />
-            </label>
+            <label class="sr-only" for="reset-username">Username</label>
+            <input
+              type="text"
+              id="reset-username"
+              list="account-list"
+              placeholder="Username"
+              autocomplete="username"
+              required
+            />
 
             <details class="advanced">
               <summary>Testing options</summary>
               <div class="advanced-body">
                 <label class="field">
-                  <span class="field-label">Simulated source IP</span>
-                  <input type="text" id="reset-ip" placeholder="e.g. 192.168.1.50" />
+                  <span>Simulated source IP</span>
+                  <input type="text" id="reset-ip" placeholder="Leave blank to use your real IP" />
                 </label>
                 <label class="field">
-                  <span class="field-label">Simulated device ID</span>
-                  <input type="text" id="reset-device" placeholder="e.g. device-001" />
+                  <span>Simulated device ID</span>
+                  <input type="text" id="reset-device" placeholder="Leave blank to use this browser's ID" />
                 </label>
               </div>
             </details>
 
-            <button type="submit" class="primary">Request password reset</button>
+            <button type="button" class="link-button" id="back-to-login">Back to sign in</button>
+
+            <button type="submit" class="primary">Request reset</button>
           </form>
 
           <div id="reset-result" class="result" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Right: what this portal is for -->
+      <section class="art-side" aria-labelledby="side-title">
+        <div class="art" aria-hidden="true">
+          <span class="blob blob-a"></span>
+          <span class="blob blob-b"></span>
+          <span class="blob blob-c"></span>
+          <span class="blob blob-d"></span>
+        </div>
+        <div class="art-content">
+          <span class="pill-tag">Simulated environment</span>
+          <h2 id="side-title">Welcome back</h2>
+          <p id="side-text">
+            Every sign-in on this portal is sent to AuthGuard. Get the password wrong
+            three times and watch the dashboard raise an early warning.
+          </p>
+          <button type="button" class="ghost" id="panel-switch">Reset a password</button>
+          <a class="art-link" href="#testing-tools">Open testing tools</a>
+        </div>
+      </section>
+    </div>
+
+    <!-- Developer tools -->
+    <details class="tools" id="testing-tools">
+      <summary>
+        <span>
+          <strong>Testing tools</strong>
+          <span class="tools-sub">Run attack scenarios and see the demo accounts</span>
+        </span>
+        <svg class="tools-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+
+      <div class="tools-body">
+        <section class="tool">
+          <h3>Scenario runner</h3>
+          <p class="muted">Sends a controlled burst of sign-ins so you can check what AuthGuard detects.</p>
+
+          <form id="scenario-form" class="tool-form">
+            <label class="field">
+              <span>Scenario</span>
+              <select id="scenario-type">
+                <option value="normal">Normal activity (1 successful sign-in)</option>
+                <option value="failed_login_burst">Failed Login Burst (3 failed attempts)</option>
+                <option value="brute_force">Brute Force (5 failed attempts)</option>
+                <option value="password_spraying">Password Spraying (5 different usernames)</option>
+                <option value="suspicious_privileged_login">Suspicious Privileged Login</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Target username (ignored for spraying)</span>
+              <input type="text" id="scenario-username" value="alice" />
+            </label>
+            <label class="field">
+              <span>Source IP</span>
+              <input type="text" id="scenario-ip" value="192.168.1.50" />
+            </label>
+            <button type="submit" class="primary">Run scenario</button>
+          </form>
+
+          <div id="scenario-result" class="result" aria-live="polite"></div>
         </section>
 
-        <!-- Developer tools -->
-        <details class="card tools" id="testing-tools">
-          <summary>
-            <span>
-              <strong>Testing tools</strong>
-              <span class="tools-sub">Run attack scenarios and see the demo accounts</span>
-            </span>
-            <svg class="tools-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </summary>
-
-          <div class="tools-body">
-            <section class="tool">
-              <h3>Scenario runner</h3>
-              <p class="field-hint">
-                Sends a controlled burst of sign-ins so you can check what AuthGuard detects.
-              </p>
-
-              <form id="scenario-form" class="form">
-                <label class="field">
-                  <span class="field-label">Scenario</span>
-                  <select id="scenario-type">
-                    <option value="normal">Normal activity (1 successful sign-in)</option>
-                    <option value="failed_login_burst">Failed Login Burst (3 failed attempts)</option>
-                    <option value="brute_force">Brute Force (5 failed attempts)</option>
-                    <option value="password_spraying">Password Spraying (5 different usernames)</option>
-                    <option value="suspicious_privileged_login">Suspicious Privileged Login</option>
-                  </select>
-                </label>
-
-                <div class="field-row">
-                  <label class="field">
-                    <span class="field-label">Target username</span>
-                    <input type="text" id="scenario-username" value="alice" />
-                    <span class="field-hint">Ignored for Password Spraying.</span>
-                  </label>
-                  <label class="field">
-                    <span class="field-label">Source IP</span>
-                    <input type="text" id="scenario-ip" value="192.168.1.50" />
-                  </label>
-                </div>
-
-                <button type="submit" class="secondary">Run scenario</button>
-              </form>
-
-              <div id="scenario-result" class="result" aria-live="polite"></div>
-            </section>
-
-            <section class="tool">
-              <h3>Demo accounts</h3>
-              <table id="accounts-table" class="accounts">
-                <thead>
-                  <tr>
-                    <th scope="col">Username</th>
-                    <th scope="col">Role</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-              <p class="field-hint">For controlled testing only. Passwords are listed in the project files.</p>
-            </section>
-          </div>
-        </details>
+        <section class="tool">
+          <h3>Demo accounts</h3>
+          <table id="accounts-table" class="accounts">
+            <thead>
+              <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Role</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p class="muted">For controlled testing only. Passwords are listed in the project files.</p>
+        </section>
       </div>
-    </main>
-  </div>
+    </details>
+  </main>
 
   <script src="js/app.js"></script>
 </body>
