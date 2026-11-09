@@ -6,6 +6,35 @@
 
 const API_BASE = '/api/auth';
 
+// Per-browser device identifier. Created once with a random value and kept
+// in this browser's localStorage, so each laptop/browser is a separate
+// "device" for AuthGuard's known-device check. If storage is unavailable
+// (e.g. a private window), a random ID is used for this page load only.
+const DEVICE_ID_KEY = 'authguard-demo-device-id';
+
+function randomId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+let pageDeviceId = null;
+
+function getBrowserDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id = `browser-${randomId()}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    if (!pageDeviceId) pageDeviceId = `browser-${randomId()}`;
+    return pageDeviceId;
+  }
+}
+
 // Show or hide the login password
 const loginPassword = document.getElementById('login-password');
 const passwordToggle = document.getElementById('toggle-login-password');
@@ -192,7 +221,8 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   const username = document.getElementById('login-username').value.trim();
   const password = loginPassword.value;
   const source_ip = document.getElementById('login-ip').value.trim();
-  const device_id = document.getElementById('login-device').value.trim();
+  const device_id =
+    document.getElementById('login-device').value.trim() || getBrowserDeviceId();
 
   button.disabled = true;
   button.textContent = 'Signing in...';
@@ -238,7 +268,8 @@ document.getElementById('reset-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const username = document.getElementById('reset-username').value.trim();
   const source_ip = document.getElementById('reset-ip').value.trim();
-  const device_id = document.getElementById('reset-device').value.trim();
+  const device_id =
+    document.getElementById('reset-device').value.trim() || getBrowserDeviceId();
 
   const { ok, data } = await postJson('/password-reset', { username, source_ip, device_id });
   showResult(document.getElementById('reset-result'), data, !ok);
