@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import axios from 'axios';
 import './App.css';
+import { api, clearSession, loadSession, setOnExpired, signIn } from './auth.js';
 import { AlertDialog, Icon } from './components.jsx';
-import { API_BASE, HELP, PAGES, RANGES, REFRESH_INTERVAL_MS, formatTime } from './lib.js';
+import { HELP, PAGES, RANGES, REFRESH_INTERVAL_MS, formatTime } from './lib.js';
 import { AlertsPage, EventsPage, OverviewPage, RulesPage, ScoringPage } from './pages.jsx';
 
 function readStored(key, fallback) {
@@ -26,7 +26,7 @@ function pageFromHash() {
   return PAGES.some((p) => p.id === id) ? id : 'overview';
 }
 
-function App() {
+function Dashboard({ user, onSignOut }) {
   const [page, setPage] = useState(pageFromHash);
   const [theme, setTheme] = useState(() => readStored('authguard-theme', 'light'));
   const [range, setRange] = useState(() => {
@@ -65,8 +65,8 @@ function App() {
   rangeRef.current = range;
 
   const loadModifiers = useCallback(() => {
-    axios
-      .get(`${API_BASE}/risk-modifiers`)
+    api
+      .get('/risk-modifiers')
       .then((response) => {
         setModifiers(response.data.modifiers);
         setModifiersError('');
@@ -77,9 +77,9 @@ function App() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     const [summaryResult, alertsResult, eventsResult] = await Promise.allSettled([
-      axios.get(`${API_BASE}/dashboard/summary`, { params: { range: rangeRef.current } }),
-      axios.get(`${API_BASE}/alerts`),
-      axios.get(`${API_BASE}/events`),
+      api.get('/dashboard/summary', { params: { range: rangeRef.current } }),
+      api.get('/alerts'),
+      api.get('/events'),
     ]);
 
     if (summaryResult.status === 'fulfilled') {
@@ -180,7 +180,7 @@ function App() {
 
   // Resolve or reopen an alert, then reload so every view shows the change.
   async function changeAlertStatus(alertId, status, note) {
-    await axios.patch(`${API_BASE}/alerts/${alertId}/status`, { status, note });
+    await api.patch(`/alerts/${alertId}/status`, { status, note });
     await refresh();
   }
 
@@ -283,6 +283,12 @@ function App() {
             >
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
             </button>
+            <span className="user-chip" title="Signed in as the dashboard administrator">
+              {user}
+            </span>
+            <button type="button" className="button" onClick={onSignOut}>
+              Sign out
+            </button>
           </div>
         </header>
 
@@ -326,4 +332,156 @@ function App() {
   );
 }
 
-export default App;
+// ---------------------------------------------------------------------------
+// Sign-in screen and session handling around the dashboard
+// ---------------------------------------------------------------------------
+
+function LoginPage({ notice, onSignedIn }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Sign in | AuthGuard Dashboard';
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const session = await signIn(username.trim(), password);
+      setPassword('');
+      onSignedIn(session);
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 401) setError('Incorrect username or password.');
+      else if (status === 429) {
+        const minutes = Math.ceil((err.response.data?.retryAfterSeconds || 900) / 60);
+        setError(`Too many failed attempts. Try again in about ${minutes} minutes.`);
+      } else if (status === 503) {
+        setError('Sign-in is not set up on the server yet. Add the dashboard login settings to the backend .env file.');
+      } else setError('Could not reach the monitoring backend. Check that it is running.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="login-page">
+      <main className="login-card" aria-labelledby="login-title">
+        <span className="login-mark" aria-hidden="true">
+          <Icon name="shield" size={24} />
+        </span>
+        <h1 id="login-title">AuthGuard Dashboard</h1>
+        <p className="login-sub">Sign in to monitor authentication activity.</p>
+
+        {notice && <p className="login-notice" role="status">{notice}</p>}
+
+        <form className="login-form" onSubmit={submit}>
+          <label>
+            <span>Username</span>
+            <input
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              autoFocus
+            />
+          </label>
+          <label>
+            <span>Password</span>
+            <span className="login-password">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="login-eye"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </span>
+          </label>
+
+          {error && <p className="login-error" role="alert">{error}</p>}
+
+          <button type="submit" className="login-submit" disabled={busy}>
+            {busy ? 'Signing in' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="login-foot">
+          Administrator access only. After 5 failed attempts, sign-in from your network is
+          paused for 15 minutes.
+        </p>
+      </main>
+    </div>
+  );
+}
+
+function Root() {
+  const [session, setSession] = useState(loadSession);
+  const [notice, setNotice] = useState('');
+
+  // Apply the saved theme on the sign-in screen too.
+  useEffect(() => {
+    if (!session) {
+      document.documentElement.dataset.theme = readStored('authguard-theme', 'light');
+    }
+  }, [session]);
+
+  useEffect(() => {
+    setOnExpired(() => {
+      setSession(null);
+      setNotice('Your session has ended. Sign in again to continue.');
+    });
+  }, []);
+
+  // Sign out automatically when the token expires.
+  useEffect(() => {
+    if (!session) return undefined;
+    const ms = new Date(session.expiresAt).getTime() - Date.now();
+    const timer = setTimeout(() => {
+      clearSession();
+      setSession(null);
+      setNotice('Your session has ended. Sign in again to continue.');
+    }, Math.max(0, Math.min(ms, 2147483000)));
+    return () => clearTimeout(timer);
+  }, [session]);
+
+  if (!session) {
+    return (
+      <LoginPage
+        notice={notice}
+        onSignedIn={(s) => {
+          setNotice('');
+          setSession(s);
+        }}
+      />
+    );
+  }
+
+  return (
+    <Dashboard
+      user={session.username}
+      onSignOut={() => {
+        clearSession();
+        setSession(null);
+        setNotice('You have signed out.');
+      }}
+    />
+  );
+}
+
+export default Root;

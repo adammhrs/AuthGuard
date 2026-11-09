@@ -72,7 +72,7 @@ Write-Host "-> Waiting for the backend to answer on port 5000"
 $ready = $false
 for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
     try {
-        $r = Invoke-WebRequest -Uri 'http://localhost:5000/api/risk-modifiers' -UseBasicParsing -TimeoutSec 2
+        $r = Invoke-WebRequest -Uri 'http://localhost:5000/api/health' -UseBasicParsing -TimeoutSec 2
         if ($r.StatusCode -eq 200) { $ready = $true }
     } catch { Start-Sleep -Seconds 1 }
 }

@@ -10,16 +10,36 @@ const { runDetection } = require('./services/detection');
 const {
   startAlertReconciliation
 } = require('./services/alertReconciliation');
+const dashboardAuth = require('./services/dashboardAuth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Behind a hosting proxy (e.g. Render), take the client IP from
+// X-Forwarded-For so the sign-in limit counts real clients. Not set locally.
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY));
+}
 
 app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
+// Public: lets scripts and hosting platforms check the backend is running.
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// Dashboard sign-in (public) and session check.
+app.post('/api/auth/login', dashboardAuth.login);
+app.get('/api/auth/me', dashboardAuth.requireDashboardAuth, dashboardAuth.me);
+
+// Every dashboard route below needs a signed-in administrator. Event
+// ingestion (POST /api/events) keeps its own API key instead.
+const requireDashboardAuth = dashboardAuth.requireDashboardAuth;
+
 // Retrieve configured risk modifiers
-app.get('/api/risk-modifiers', async (req, res) => {
+app.get('/api/risk-modifiers', requireDashboardAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -61,7 +81,7 @@ const SUMMARY_RANGES = {
 };
 const DISPLAY_TIME_ZONE = 'Asia/Kuala_Lumpur';
 
-app.get('/api/dashboard/summary', async (req, res) => {
+app.get('/api/dashboard/summary', requireDashboardAuth, async (req, res) => {
   const rangeKey = Object.prototype.hasOwnProperty.call(SUMMARY_RANGES, req.query.range)
     ? req.query.range
     : '7d';
@@ -248,7 +268,7 @@ app.get('/api/dashboard/summary', async (req, res) => {
   }
 });
 
-app.get('/api/alerts', async (req, res) => {
+app.get('/api/alerts', requireDashboardAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -318,11 +338,10 @@ LEFT JOIN LATERAL (
 });
 
 // Change an alert's status: resolve it (with an optional note) or reopen it.
-// The dashboard has no login, so this endpoint is not authenticated; this is
-// a stated limitation of the prototype.
+// Requires a signed-in administrator.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-app.patch('/api/alerts/:alertId/status', async (req, res) => {
+app.patch('/api/alerts/:alertId/status', requireDashboardAuth, async (req, res) => {
   const { alertId } = req.params;
   const { status, note } = req.body || {};
 
@@ -372,7 +391,7 @@ app.patch('/api/alerts/:alertId/status', async (req, res) => {
 });
 
 // Retrieve stored authentication events
-app.get('/api/events', async (req, res) => {
+app.get('/api/events', requireDashboardAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT *
