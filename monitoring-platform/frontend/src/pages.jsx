@@ -3,6 +3,7 @@ import {
   ActivityChart,
   AlertTable,
   Figures,
+  Icon,
   Notice,
   RiskBadge,
   RiskLevels,
@@ -76,6 +77,16 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
   );
 
   const pending = summary?.pendingScoring;
+  const pct = (part, whole) => (whole ? (part / whole) * 100 : 0);
+  const critical = period?.riskDistribution?.critical ?? 0;
+  const failedShare = pct(period?.failedLogins ?? 0, period?.events ?? 0);
+  const severeShare = pct(
+    critical + (period?.riskDistribution?.high ?? 0),
+    period?.alerts ?? 0
+  );
+  const criticalShare = pct(critical, period?.alerts ?? 0);
+  const totalThreats = summary?.totalThreats ?? 0;
+  const scoredShare = totalThreats ? pct(totalThreats - (pending ?? 0), totalThreats) : 100;
 
   return (
     <>
@@ -91,33 +102,67 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
       <Figures
         label="Figures for the selected period"
         items={[
-          { label: 'Authentication events', value: period?.events },
-          { label: 'Failed logins', value: period?.failedLogins },
-          { label: 'Alerts', value: period?.alerts },
+          {
+            label: 'Authentication events',
+            icon: 'login',
+            pill: rangeInfo.label,
+            tone: 'accent',
+            value: period?.events,
+            note: 'Logins and password resets',
+          },
+          {
+            label: 'Failed logins',
+            icon: 'failed',
+            pill: rangeInfo.label,
+            tone: 'high',
+            value: period?.failedLogins,
+            note: 'Share of all events',
+            bar: failedShare,
+          },
+          {
+            label: 'Alerts',
+            icon: 'flag',
+            pill: rangeInfo.label,
+            tone: 'accent',
+            value: period?.alerts,
+            note: 'Share rated High or Critical',
+            bar: severeShare,
+          },
           {
             label: 'Critical alerts',
-            value: period?.riskDistribution?.critical,
-            tone: period?.riskDistribution?.critical ? 'critical' : undefined,
+            icon: 'critical',
+            pill: critical ? 'Review now' : 'None',
+            tone: critical ? 'critical' : 'low',
+            value: critical,
+            note: 'Share of all alerts',
+            bar: criticalShare,
           },
           {
             label: 'Threats awaiting scoring',
+            icon: 'pending',
+            pill: pending ? 'Recovering' : 'All scored',
+            tone: pending ? 'medium' : 'low',
             value: pending,
-            tone: pending ? 'warning' : undefined,
             note: pending
-              ? 'Recovery runs every 60 seconds.'
-              : 'Every detected threat has an alert.',
+              ? 'Recovery runs every 60 seconds'
+              : 'Every detected threat has an alert',
+            bar: scoredShare,
           },
         ]}
       />
 
       <div className="overview-grid">
+        <Section title="Risk levels" description={`Alerts in ${rangeInfo.sentence}.`}>
+          <RiskLevels distribution={period?.riskDistribution} />
+        </Section>
+
         <Section
           className="queue-section"
           title="Needs attention"
           description={`Highest-scoring alerts in ${rangeInfo.sentence}.`}
           actions={
             <button type="button" className="text-button" onClick={() => onNavigate('alerts')}>
-              All alerts
+              View all
             </button>
           }
         >
@@ -135,16 +180,15 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
               return (
                 <li key={alert.alert_id} className={`queue-item risk-${level.key}`}>
                   <button type="button" className="queue-button" onClick={() => onOpen(alert)}>
-                    <span className="queue-score">{alert.final_score}</span>
+                    <span className="queue-icon">
+                      <Icon name={level.key === 'critical' || level.key === 'high' ? 'alerts' : 'flag'} size={16} />
+                    </span>
                     <span className="queue-main">
-                      <span className="queue-title">
-                        {ruleName(alert.threat_type)}
-                        <RiskBadge level={alert.risk_level} />
-                      </span>
+                      <span className="queue-title">{ruleName(alert.threat_type)}</span>
                       <span className="queue-meta">
                         {alert.primary_username || 'Several accounts'}
-                        {alert.source_ip ? `, ${alert.source_ip}` : ''}
-                        {', '}
+                        {alert.source_ip ? ` · ${alert.source_ip}` : ''}
+                        {' · '}
                         {formatDateTime(alert.detection_window_end || alert.created_at)}
                       </span>
                       <ScoreBar
@@ -152,15 +196,10 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
                         modifiers={alert.modifier_total}
                         final={alert.final_score}
                       />
-                      <span className="queue-sum">
-                        Base {alert.base_score}
-                        {Number(alert.modifier_total) > 0
-                          ? ` + ${alert.modifier_total} context`
-                          : ', no context added'}
-                        {Number(alert.base_score) + Number(alert.modifier_total) > 100
-                          ? ', capped at 100'
-                          : ''}
-                      </span>
+                    </span>
+                    <span className="queue-score">
+                      <strong>{alert.final_score}</strong>
+                      <RiskBadge level={alert.risk_level} />
                     </span>
                   </button>
                 </li>
@@ -169,14 +208,13 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
           </ol>
         </Section>
 
-        <div className="overview-side">
-          <Section title="Risk levels" description={`Alerts in ${rangeInfo.sentence}.`}>
-            <RiskLevels distribution={period?.riskDistribution} />
-          </Section>
-          <Section title="Alerts by detection rule" description={`Alerts in ${rangeInfo.sentence}.`}>
-            <RuleCounts counts={period?.alertsByThreatType} rules={RULES} />
-          </Section>
-        </div>
+        <Section title="Alerts by rule" description={`Alerts in ${rangeInfo.sentence}.`}>
+          <RuleCounts counts={period?.alertsByThreatType} rules={RULES} />
+          <p className="side-note">
+            Failed Login Burst is an early warning. Brute Force, Password Spraying and
+            Suspicious Privileged Login map to MITRE ATT&amp;CK techniques.
+          </p>
+        </Section>
       </div>
 
       <Section
@@ -239,10 +277,10 @@ export function AlertsPage({ alerts, alertsError, onOpen }) {
       <Figures
         label="Alert counts"
         items={[
-          { label: 'Alerts shown', value: counts.all, note: 'Up to the latest 50' },
-          { label: 'Critical', value: counts.critical, tone: counts.critical ? 'critical' : undefined },
-          { label: 'High', value: counts.high },
-          { label: 'Early warnings', value: counts.early },
+          { label: 'Alerts shown', icon: 'flag', tone: 'accent', pill: 'Latest 50', value: counts.all, note: 'Most recent first' },
+          { label: 'Critical', icon: 'critical', tone: counts.critical ? 'critical' : 'low', pill: 'Score 75+', value: counts.critical, bar: counts.all ? (counts.critical / counts.all) * 100 : 0, note: 'Share of alerts shown' },
+          { label: 'High', icon: 'alerts', tone: 'high', pill: 'Score 50–74', value: counts.high, bar: counts.all ? (counts.high / counts.all) * 100 : 0, note: 'Share of alerts shown' },
+          { label: 'Early warnings', icon: 'events', tone: 'medium', pill: 'Burst rule', value: counts.early, note: 'Failed Login Burst alerts' },
         ]}
       />
 
@@ -320,10 +358,10 @@ export function EventsPage({ events, eventsError }) {
       <Figures
         label="Event counts"
         items={[
-          { label: 'Events shown', value: events.length, note: 'Up to the latest 200' },
-          { label: 'Successful logins', value: succeeded },
-          { label: 'Failed logins', value: failed },
-          { label: 'From unknown devices', value: unknownDevice },
+          { label: 'Events shown', icon: 'events', tone: 'accent', pill: 'Latest 200', value: events.length, note: 'Most recent first' },
+          { label: 'Successful logins', icon: 'check', tone: 'low', pill: 'Succeeded', value: succeeded, bar: events.length ? (succeeded / events.length) * 100 : 0, note: 'Share of events shown' },
+          { label: 'Failed logins', icon: 'failed', tone: 'critical', pill: 'Failed', value: failed, bar: events.length ? (failed / events.length) * 100 : 0, note: 'Share of events shown' },
+          { label: 'From unknown devices', icon: 'device', tone: 'medium', pill: 'New device', value: unknownDevice, bar: events.length ? (unknownDevice / events.length) * 100 : 0, note: 'Share of events shown' },
         ]}
       />
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import './App.css';
-import { AlertDialog } from './components.jsx';
+import { AlertDialog, Icon } from './components.jsx';
 import { API_BASE, PAGES, RANGES, REFRESH_INTERVAL_MS, formatTime } from './lib.js';
 import { AlertsPage, EventsPage, OverviewPage, RulesPage, ScoringPage } from './pages.jsx';
 
@@ -150,33 +150,62 @@ function App() {
   }
 
   const closeAlert = useCallback(() => setSelectedAlert(null), []);
+  const criticalCount = alerts.filter((a) => a.risk_level === 'Critical').length;
+
+  const currentPage = PAGES.find((p) => p.id === page) ?? PAGES[0];
+
+  function renderNavGroup(title, ids) {
+    return (
+      <div className="nav-group">
+        <p className="nav-heading">{title}</p>
+        {PAGES.filter((p) => ids.includes(p.id)).map((p) => (
+          <a
+            key={p.id}
+            href={`#${p.id}`}
+            className="nav-item"
+            aria-current={page === p.id ? 'page' : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate(p.id);
+            }}
+          >
+            <Icon name={p.icon} />
+            <span>{p.label}</span>
+            {p.id === 'alerts' && criticalCount > 0 && (
+              <span className="nav-count" title="Critical alerts in the latest 50">{criticalCount}</span>
+            )}
+          </a>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="app">
       <a className="skip-link" href="#main">Skip to content</a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <a className="wordmark" href="#overview" onClick={() => navigate('overview')}>
-            AuthGuard
-          </a>
 
-          <nav className="nav" aria-label="Main">
-            {PAGES.map((p) => (
-              <a
-                key={p.id}
-                href={`#${p.id}`}
-                className="nav-link"
-                aria-current={page === p.id ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(p.id);
-                }}
-              >
-                {p.label}
-              </a>
-            ))}
-          </nav>
+      <aside className="sidebar">
+        <a className="brand" href="#overview" onClick={(e) => { e.preventDefault(); navigate('overview'); }}>
+          <span className="brand-mark"><Icon name="shield" size={20} /></span>
+          <span>
+            <span className="brand-name">AuthGuard</span>
+            <span className="brand-caption">Authentication monitoring</span>
+          </span>
+        </a>
+        <nav aria-label="Main">
+          {renderNavGroup('Monitoring', ['overview', 'alerts', 'events'])}
+          {renderNavGroup('Configuration and logic', ['rules', 'scoring'])}
+        </nav>
+        <p className="sidebar-foot">Times are Malaysia time (UTC+8).</p>
+      </aside>
 
+      <div className="workspace">
+        <header className="topbar">
+          <p className="breadcrumb">
+            <span>AuthGuard</span>
+            <Icon name="chevron" size={14} />
+            <span className="breadcrumb-current">{currentPage.label}</span>
+          </p>
           <div className="topbar-tools">
             <span className={`live live-${connection}`} role="status">
               <span className="live-dot" aria-hidden="true" />
@@ -184,50 +213,54 @@ function App() {
               {connection === 'connecting' && 'Connecting'}
               {connection === 'offline' && 'Backend unreachable'}
             </span>
-            <button type="button" className="button" onClick={refresh} disabled={refreshing}>
-              {refreshing ? 'Refreshing' : 'Refresh'}
+            <button
+              type="button"
+              className="icon-button"
+              onClick={refresh}
+              disabled={refreshing}
+              aria-label="Refresh data now"
+              title="Refresh data now"
+            >
+              <span className={refreshing ? 'spin' : ''}><Icon name="refresh" /></span>
             </button>
             <button
               type="button"
-              className="button"
+              className="icon-button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             >
-              {theme === 'dark' ? 'Light' : 'Dark'}
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main id="main" className="main">
-        {page === 'overview' && (
-          <OverviewPage
-            summary={summary}
-            summaryError={summaryError}
-            alerts={alerts}
-            alertsError={alertsError}
-            range={range}
-            onRange={changeRange}
-            onOpen={setSelectedAlert}
-            onNavigate={navigate}
-          />
-        )}
-        {page === 'alerts' && (
-          <AlertsPage alerts={alerts} alertsError={alertsError} onOpen={setSelectedAlert} />
-        )}
-        {page === 'events' && <EventsPage events={events} eventsError={eventsError} />}
-        {page === 'rules' && <RulesPage />}
-        {page === 'scoring' && (
-          <ScoringPage modifiers={modifiers} modifiersError={modifiersError} onRetry={loadModifiers} />
-        )}
-      </main>
-
-      <footer className="footer">
-        <p>
-          AuthGuard monitors authentication events from the connected application. Times are
-          Malaysia time (UTC+8). Data refreshes every {REFRESH_INTERVAL_MS / 1000} seconds.
-        </p>
-      </footer>
+        <main id="main" className="main">
+          {page === 'overview' && (
+            <OverviewPage
+              summary={summary}
+              summaryError={summaryError}
+              alerts={alerts}
+              alertsError={alertsError}
+              range={range}
+              onRange={changeRange}
+              onOpen={setSelectedAlert}
+              onNavigate={navigate}
+            />
+          )}
+          {page === 'alerts' && (
+            <AlertsPage alerts={alerts} alertsError={alertsError} onOpen={setSelectedAlert} />
+          )}
+          {page === 'events' && <EventsPage events={events} eventsError={eventsError} />}
+          {page === 'rules' && <RulesPage />}
+          {page === 'scoring' && (
+            <ScoringPage modifiers={modifiers} modifiersError={modifiersError} onRetry={loadModifiers} />
+          )}
+          <footer className="footer">
+            AuthGuard refreshes data every {REFRESH_INTERVAL_MS / 1000} seconds while this tab is open.
+          </footer>
+        </main>
+      </div>
 
       {selectedAlert && <AlertDialog alert={selectedAlert} onClose={closeAlert} />}
     </div>

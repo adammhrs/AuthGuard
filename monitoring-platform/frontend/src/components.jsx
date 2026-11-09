@@ -7,6 +7,46 @@ import {
   ruleName,
 } from './lib.js';
 
+const ICON_PATHS = {
+  overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  alerts: 'M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5',
+  events: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+  rules: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3zM9 12l2 2 4-4',
+  scoring: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 4v6M10 14v6',
+  refresh: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+  login: 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4',
+  failed: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9l-6 6M9 9l6 6',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  critical: 'M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5zM12 8v5M12 16v.5',
+  pending: 'M7 3h10M7 21h10M8 3c0 4 8 5 8 9s-8 5-8 9M16 3c0 4-8 5-8 9',
+  check: 'M5 12l4 4 10-10',
+  device: 'M5 4h14v11H5zM2 19h20',
+  shield: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z',
+  chevron: 'M9 6l6 6-6 6',
+};
+
+export function Icon({ name, size = 18 }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={ICON_PATHS[name] || ICON_PATHS.overview} />
+    </svg>
+  );
+}
+
 export function RiskBadge({ level }) {
   const key = String(level || 'low').toLowerCase();
   return <span className={`risk-badge risk-${key}`}>{level || '—'}</span>;
@@ -41,20 +81,32 @@ export function ScoreBar({ base, modifiers, final, size = 'normal' }) {
   );
 }
 
+// Row of stat cards: icon, status pill, value, note and an optional bar.
 export function Figures({ items, label }) {
   return (
-    <dl className="figures" aria-label={label}>
+    <section className="stat-grid" aria-label={label}>
       {items.map((item) => (
-        <div
-          className={`figure ${item.tone ? `figure-${item.tone}` : ''}`}
-          key={item.label}
-        >
-          <dt>{item.label}</dt>
-          <dd>{item.value ?? '—'}</dd>
-          {item.note && <p className="figure-note">{item.note}</p>}
-        </div>
+        <article className={`stat-card tone-${item.tone || 'neutral'}`} key={item.label}>
+          <div className="stat-top">
+            <span className="stat-icon">
+              <Icon name={item.icon || 'overview'} />
+            </span>
+            {item.pill && <span className="stat-pill">{item.pill}</span>}
+          </div>
+          <p className="stat-label">{item.label}</p>
+          <p className="stat-value">{item.value ?? '—'}</p>
+          {item.note && <p className="stat-note">{item.note}</p>}
+          {typeof item.bar === 'number' && (
+            <div className="stat-bar-row">
+              <span className="stat-bar" aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(100, item.bar))}%` }} />
+              </span>
+              <span className="stat-bar-value">{Math.round(item.bar)}%</span>
+            </div>
+          )}
+        </article>
       ))}
-    </dl>
+    </section>
   );
 }
 
@@ -83,34 +135,59 @@ export function Notice({ tone = 'error', children }) {
   );
 }
 
+// Ring chart of alerts by risk level, with a legend.
 export function RiskLevels({ distribution }) {
   const total = RISK_LEVELS.reduce((n, l) => n + (distribution?.[l.key] ?? 0), 0);
+  const highOrCritical = (distribution?.critical ?? 0) + (distribution?.high ?? 0);
+  const radius = 62;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
 
   return (
     <div className="risk-levels">
-      <div className="risk-stack" aria-hidden="true">
-        {total > 0 &&
-          RISK_LEVELS.map((level) => {
-            const value = distribution?.[level.key] ?? 0;
-            return value > 0 ? (
-              <span
-                key={level.key}
-                className={`risk-stack-part risk-${level.key}`}
-                style={{ flexGrow: value }}
-              />
-            ) : null;
-          })}
+      <div className="ring">
+        <svg viewBox="0 0 160 160" role="img" aria-label={`${total} alerts by risk level`}>
+          <circle cx="80" cy="80" r={radius} className="ring-track" />
+          {total > 0 &&
+            RISK_LEVELS.map((level) => {
+              const value = distribution?.[level.key] ?? 0;
+              if (!value) return null;
+              const length = (value / total) * circumference;
+              const gap = total === value ? 0 : 2;
+              const el = (
+                <circle
+                  key={level.key}
+                  cx="80"
+                  cy="80"
+                  r={radius}
+                  className={`ring-part risk-${level.key}`}
+                  strokeDasharray={`${Math.max(0, length - gap)} ${circumference}`}
+                  strokeDashoffset={-offset}
+                  transform="rotate(-90 80 80)"
+                />
+              );
+              offset += length;
+              return el;
+            })}
+        </svg>
+        <div className="ring-centre">
+          <span className="ring-value">{total}</span>
+          <span className="ring-caption">alerts</span>
+        </div>
       </div>
+      <p className="ring-note">
+        {total
+          ? `${Math.round((highOrCritical / total) * 100)}% are High or Critical`
+          : 'No alerts in this period'}
+      </p>
       <ul className="level-list">
         {RISK_LEVELS.map((level) => {
           const value = distribution?.[level.key] ?? 0;
-          const share = total ? Math.round((value / total) * 100) : 0;
           return (
             <li key={level.key}>
               <span className={`level-swatch risk-${level.key}`} />
               <span className="level-name">{level.label}</span>
               <span className="level-count">{value}</span>
-              <span className="level-share">{total ? `${share}%` : ''}</span>
             </li>
           );
         })}

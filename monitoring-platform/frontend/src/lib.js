@@ -9,11 +9,11 @@ export const REFRESH_INTERVAL_MS = 30000;
 export const DISPLAY_TIME_ZONE = 'Asia/Kuala_Lumpur';
 
 export const PAGES = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'alerts', label: 'Alerts' },
-  { id: 'events', label: 'Authentication events' },
-  { id: 'rules', label: 'Detection rules' },
-  { id: 'scoring', label: 'Risk scoring' },
+  { id: 'overview', label: 'Overview', icon: 'overview' },
+  { id: 'alerts', label: 'Alerts', icon: 'alerts' },
+  { id: 'events', label: 'Authentication events', icon: 'events' },
+  { id: 'rules', label: 'Detection rules', icon: 'rules' },
+  { id: 'scoring', label: 'Risk scoring', icon: 'scoring' },
 ];
 
 export const RANGES = [
