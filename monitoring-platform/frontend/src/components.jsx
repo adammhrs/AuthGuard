@@ -52,8 +52,7 @@ export function RiskBadge({ level }) {
   return <span className={`risk-badge risk-${key}`}>{level || '—'}</span>;
 }
 
-// The score drawn as base + context on a 0–100 scale, with tick marks at the
-// level boundaries (25, 50, 75). This is the hybrid model in one line.
+// The score drawn as base (grey) + context (risk colour) on a 0–100 scale.
 export function ScoreBar({ base, modifiers, final, size = 'normal' }) {
   const baseValue = Math.max(0, Math.min(100, Number(base) || 0));
   const finalValue = Math.max(0, Math.min(100, Number(final) || 0));
@@ -73,9 +72,6 @@ export function ScoreBar({ base, modifiers, final, size = 'normal' }) {
           className="score-bar-context"
           style={{ left: `${baseValue}%`, width: `${contextValue}%` }}
         />
-        {[25, 50, 75].map((tick) => (
-          <span key={tick} className="score-bar-tick" style={{ left: `${tick}%` }} />
-        ))}
       </div>
     </div>
   );
@@ -101,7 +97,9 @@ export function Figures({ items, label }) {
               <span className="stat-bar" aria-hidden="true">
                 <span style={{ width: `${Math.max(0, Math.min(100, item.bar))}%` }} />
               </span>
-              <span className="stat-bar-value">{Math.round(item.bar)}%</span>
+              <span className="stat-bar-caption">
+                <strong>{Math.round(item.bar)}%</strong> {item.barLabel}
+              </span>
             </div>
           )}
         </article>
@@ -379,6 +377,8 @@ export function AlertTable({ alerts, onOpen, columns = 'full' }) {
   );
 }
 
+// Alert details, in the original AuthGuard layout: four summary cards, the
+// risk modifier breakdown, then explanation, action, MITRE and event context.
 export function AlertDialog({ alert, onClose }) {
   const closeRef = useRef(null);
   const lastFocus = useRef(null);
@@ -400,12 +400,12 @@ export function AlertDialog({ alert, onClose }) {
   }, [onClose]);
 
   const modifiers = Array.isArray(alert.modifier_breakdown) ? alert.modifier_breakdown : [];
-  const raw = Number(alert.base_score) + Number(alert.modifier_total || 0);
-  const capped = raw > 100;
-  const sameWindow =
-    alert.detection_window_start &&
-    alert.detection_window_end &&
-    alert.detection_window_start === alert.detection_window_end;
+  const modifierTotal = Number(alert.modifier_total) || 0;
+  const raw = (Number(alert.base_score) || 0) + modifierTotal;
+  const finalScore = Math.max(0, Math.min(100, Number(alert.final_score) || 0));
+  const level = String(alert.risk_level || 'low').toLowerCase();
+  const start = formatDateTime(alert.detection_window_start);
+  const end = formatDateTime(alert.detection_window_end);
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -420,88 +420,117 @@ export function AlertDialog({ alert, onClose }) {
           <div>
             <p className="dialog-ref mono">{alertRef(alert)}</p>
             <h2 id="dialog-title">{ruleName(alert.threat_type)}</h2>
-            <p className="dialog-sub">
-              {alert.primary_username ? `Account ${alert.primary_username}` : 'Multiple accounts'}
-              {alert.source_ip ? `, from ${alert.source_ip}` : ''}
-              {alert.is_early_warning ? '. Early warning.' : '.'}
-            </p>
+            {alert.is_early_warning && <span className="tag dialog-tag">Early warning</span>}
           </div>
           <button type="button" ref={closeRef} className="button" onClick={onClose}>
             Close
           </button>
         </header>
 
-        <div className="score-anatomy">
-          <div className={`score-final risk-${String(alert.risk_level).toLowerCase()}`}>
-            <span className="score-final-number">{alert.final_score}</span>
-            <span className="score-final-of">/100</span>
-            <RiskBadge level={alert.risk_level} />
+        <div className="detail-cards">
+          <div className={`detail-card detail-score risk-${level}`}>
+            <span>Risk score</span>
+            <strong>
+              {alert.final_score}
+              <small>/100</small>
+            </strong>
+            <div
+              className="score-progress"
+              role="progressbar"
+              aria-label="Risk score"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={finalScore}
+            >
+              <span style={{ width: `${finalScore}%` }} />
+            </div>
+            <small className="detail-level">{alert.risk_level} severity</small>
           </div>
-          <ScoreBar
-            base={alert.base_score}
-            modifiers={alert.modifier_total}
-            final={alert.final_score}
-            size="large"
-          />
-          <table className="score-sum">
-            <tbody>
-              <tr>
-                <th scope="row">Base score for {ruleName(alert.threat_type)}</th>
-                <td className="num">{alert.base_score}</td>
-              </tr>
-              {modifiers.map((m) => (
-                <tr key={m.modifier_code}>
-                  <th scope="row">{m.description}</th>
-                  <td className="num">+{m.weight}</td>
-                </tr>
-              ))}
-              {modifiers.length === 0 && (
-                <tr>
-                  <th scope="row" className="muted">No contextual modifiers applied</th>
-                  <td className="num">+0</td>
-                </tr>
-              )}
-              <tr className="score-sum-total">
-                <th scope="row">{capped ? `Total ${raw}, capped at 100` : 'Final score'}</th>
-                <td className="num">{alert.final_score}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="detail-card">
+            <span>Base score</span>
+            <strong>{alert.base_score}</strong>
+          </div>
+          <div className="detail-card">
+            <span>Modifier total</span>
+            <strong>{modifierTotal >= 0 ? '+' : ''}{modifierTotal}</strong>
+          </div>
+          <div className="detail-card">
+            <span>Events detected</span>
+            <strong>{alert.event_count ?? '—'}</strong>
+          </div>
         </div>
 
         <div className="dialog-body">
           <section>
-            <h3>What happened</h3>
+            <h3>Risk modifier breakdown</h3>
+            {modifiers.length > 0 ? (
+              <div className="modifier-list">
+                {modifiers.map((m) => (
+                  <div className="modifier-row" key={m.modifier_code}>
+                    <div>
+                      <strong>{m.description}</strong>
+                      <small className="mono">{m.modifier_code}</small>
+                    </div>
+                    <span className="modifier-weight">+{m.weight}</span>
+                  </div>
+                ))}
+                <div className="modifier-row modifier-total">
+                  <strong>Total modifier contribution</strong>
+                  <span className="modifier-weight">+{modifierTotal}</span>
+                </div>
+              </div>
+            ) : (
+              <p>No risk modifiers were recorded for this alert.</p>
+            )}
+            {raw > 100 && (
+              <p className="dialog-note">
+                Base {alert.base_score} + {modifierTotal} = {raw}, capped at 100.
+              </p>
+            )}
+          </section>
+
+          <section>
+            <h3>Alert explanation</h3>
             <p>{alert.explanation || 'No explanation is available.'}</p>
           </section>
+
           <section>
             <h3>Recommended action</h3>
             <p>{alert.recommended_action || 'No recommended action is available.'}</p>
           </section>
+
           <section>
-            <h3>MITRE ATT&amp;CK</h3>
+            <h3>MITRE ATT&amp;CK reference</h3>
             {alert.mitre_technique_id ? (
-              <p>
-                <span className="mono">{alert.mitre_technique_id}</span>{' '}
-                {alert.mitre_technique_name}. This suggests a likely technique. It
-                does not by itself confirm an attack or a compromised account.
-              </p>
+              <>
+                <p>
+                  <strong className="mono">{alert.mitre_technique_id}</strong>
+                  {' — '}
+                  {alert.mitre_technique_name}
+                </p>
+                <p className="dialog-note">
+                  Potential technique association based on the detected behaviour. This
+                  mapping provides investigative context; it does not independently
+                  confirm that an attack or account compromise occurred.
+                </p>
+              </>
             ) : (
-              <p>No technique is assigned. Failed Login Burst is an early warning.</p>
+              <p className="dialog-note">
+                Early warning. No specific MITRE ATT&amp;CK technique is assigned to this
+                detection rule.
+              </p>
             )}
           </section>
+
           <section>
-            <h3>Details</h3>
+            <h3>Event context</h3>
             <dl className="details">
-              <div><dt>Events in threat</dt><dd>{alert.event_count ?? '—'}</dd></div>
+              <div><dt>Username</dt><dd>{alert.primary_username || '—'}</dd></div>
+              <div><dt>Source IP</dt><dd className="mono">{alert.source_ip || 'Any (several IPs possible)'}</dd></div>
+              <div><dt>Event count</dt><dd>{alert.event_count ?? '—'}</dd></div>
               <div>
                 <dt>Activity</dt>
-                <dd>
-                  {formatDateTime(alert.detection_window_start)}
-                  {!sameWindow && alert.detection_window_end
-                    ? ` to ${formatDateTime(alert.detection_window_end)}`
-                    : ''}
-                </dd>
+                <dd>{start === end || end === '—' ? start : `${start} to ${end}`}</dd>
               </div>
               <div><dt>Alert raised</dt><dd>{formatDateTime(alert.created_at)}</dd></div>
             </dl>

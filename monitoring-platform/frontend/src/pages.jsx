@@ -16,7 +16,6 @@ import {
   RANGES,
   RISK_LEVELS,
   RULES,
-  RULES_BY_CODE,
   formatDateTime,
   plural,
   riskLevelFor,
@@ -77,6 +76,7 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
   );
 
   const pending = summary?.pendingScoring;
+  const hasData = Boolean(period);
   const pct = (part, whole) => (whole ? (part / whole) * 100 : 0);
   const critical = period?.riskDistribution?.critical ?? 0;
   const failedShare = pct(period?.failedLogins ?? 0, period?.events ?? 0);
@@ -116,8 +116,9 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
             pill: rangeInfo.label,
             tone: 'high',
             value: period?.failedLogins,
-            note: 'Share of all events',
-            bar: failedShare,
+            note: 'Failed login attempts',
+            bar: hasData ? failedShare : undefined,
+            barLabel: 'of all events were failed logins',
           },
           {
             label: 'Alerts',
@@ -125,28 +126,31 @@ export function OverviewPage({ summary, summaryError, alerts, alertsError, range
             pill: rangeInfo.label,
             tone: 'accent',
             value: period?.alerts,
-            note: 'Share rated High or Critical',
-            bar: severeShare,
+            note: 'Raised by the detection rules',
+            bar: hasData ? severeShare : undefined,
+            barLabel: 'of alerts are High or Critical',
           },
           {
             label: 'Critical alerts',
             icon: 'critical',
-            pill: critical ? 'Review now' : 'None',
-            tone: critical ? 'critical' : 'low',
-            value: critical,
-            note: 'Share of all alerts',
-            bar: criticalShare,
+            pill: !hasData ? rangeInfo.label : critical ? 'Review now' : 'None',
+            tone: !hasData ? 'neutral' : critical ? 'critical' : 'low',
+            value: hasData ? critical : undefined,
+            note: 'Score of 75 or more',
+            bar: hasData ? criticalShare : undefined,
+            barLabel: 'of all alerts are Critical',
           },
           {
             label: 'Threats awaiting scoring',
             icon: 'pending',
-            pill: pending ? 'Recovering' : 'All scored',
-            tone: pending ? 'medium' : 'low',
+            pill: !hasData ? 'Waiting' : pending ? 'Recovering' : 'All scored',
+            tone: !hasData ? 'neutral' : pending ? 'medium' : 'low',
             value: pending,
             note: pending
               ? 'Recovery runs every 60 seconds'
-              : 'Every detected threat has an alert',
-            bar: scoredShare,
+              : 'Detected threats without an alert',
+            bar: hasData ? scoredShare : undefined,
+            barLabel: 'of detected threats have an alert',
           },
         ]}
       />
@@ -278,8 +282,8 @@ export function AlertsPage({ alerts, alertsError, onOpen }) {
         label="Alert counts"
         items={[
           { label: 'Alerts shown', icon: 'flag', tone: 'accent', pill: 'Latest 50', value: counts.all, note: 'Most recent first' },
-          { label: 'Critical', icon: 'critical', tone: counts.critical ? 'critical' : 'low', pill: 'Score 75+', value: counts.critical, bar: counts.all ? (counts.critical / counts.all) * 100 : 0, note: 'Share of alerts shown' },
-          { label: 'High', icon: 'alerts', tone: 'high', pill: 'Score 50–74', value: counts.high, bar: counts.all ? (counts.high / counts.all) * 100 : 0, note: 'Share of alerts shown' },
+          { label: 'Critical', icon: 'critical', tone: counts.critical ? 'critical' : 'low', pill: 'Score 75+', value: counts.critical, bar: counts.all ? (counts.critical / counts.all) * 100 : 0, barLabel: 'of alerts shown', note: 'Score of 75 or more' },
+          { label: 'High', icon: 'alerts', tone: 'high', pill: 'Score 50–74', value: counts.high, bar: counts.all ? (counts.high / counts.all) * 100 : 0, barLabel: 'of alerts shown', note: 'Score of 50 to 74' },
           { label: 'Early warnings', icon: 'events', tone: 'medium', pill: 'Burst rule', value: counts.early, note: 'Failed Login Burst alerts' },
         ]}
       />
@@ -359,9 +363,9 @@ export function EventsPage({ events, eventsError }) {
         label="Event counts"
         items={[
           { label: 'Events shown', icon: 'events', tone: 'accent', pill: 'Latest 200', value: events.length, note: 'Most recent first' },
-          { label: 'Successful logins', icon: 'check', tone: 'low', pill: 'Succeeded', value: succeeded, bar: events.length ? (succeeded / events.length) * 100 : 0, note: 'Share of events shown' },
-          { label: 'Failed logins', icon: 'failed', tone: 'critical', pill: 'Failed', value: failed, bar: events.length ? (failed / events.length) * 100 : 0, note: 'Share of events shown' },
-          { label: 'From unknown devices', icon: 'device', tone: 'medium', pill: 'New device', value: unknownDevice, bar: events.length ? (unknownDevice / events.length) * 100 : 0, note: 'Share of events shown' },
+          { label: 'Successful logins', icon: 'check', tone: 'low', pill: 'Succeeded', value: succeeded, bar: events.length ? (succeeded / events.length) * 100 : 0, barLabel: 'of events shown', note: 'Correct password' },
+          { label: 'Failed logins', icon: 'failed', tone: 'critical', pill: 'Failed', value: failed, bar: events.length ? (failed / events.length) * 100 : 0, barLabel: 'of events shown', note: 'Wrong password or unknown account' },
+          { label: 'From unknown devices', icon: 'device', tone: 'medium', pill: 'New device', value: unknownDevice, bar: events.length ? (unknownDevice / events.length) * 100 : 0, barLabel: 'of events shown', note: 'No earlier successful login on that device' },
         ]}
       />
 
@@ -522,18 +526,16 @@ export function RulesPage() {
 /* ------------------------------------------------------------------ */
 
 export function ScoringPage({ modifiers, modifiersError, onRetry }) {
-  const [ruleCode, setRuleCode] = useState('brute_force');
+  const [baseScore, setBaseScore] = useState(70);
   const [selected, setSelected] = useState(['off_hours_login']);
 
-  const rule = RULES_BY_CODE[ruleCode];
-  const usable = modifiers.filter(
-    (m) => MODIFIER_INFO[m.modifier_code]?.applied !== false
-  );
-  const applied = usable.filter(
-    (m) => selected.includes(m.modifier_code) && !rule.excludedModifiers.includes(m.modifier_code)
+  const applied = modifiers.filter(
+    (m) =>
+      selected.includes(m.modifier_code) &&
+      MODIFIER_INFO[m.modifier_code]?.applied !== false
   );
   const modifierTotal = applied.reduce((n, m) => n + Number(m.weight), 0);
-  const raw = rule.baseScore + modifierTotal;
+  const raw = baseScore + modifierTotal;
   const final = Math.min(100, raw);
   const level = riskLevelFor(final);
 
@@ -605,66 +607,89 @@ export function ScoringPage({ modifiers, modifiersError, onRetry }) {
       </Section>
 
       <Section
-        title="Try a score"
-        description="Pick a rule and the context you want to test. This does not create an alert."
+        title="Risk score calculator"
+        description="Choose a base score and contextual modifiers to see how the final score changes."
       >
         <div className="calculator">
-          <fieldset>
-            <legend>Rule</legend>
-            {RULES.map((r) => (
-              <label key={r.code} className="choice">
-                <input
-                  type="radio"
-                  name="calc-rule"
-                  value={r.code}
-                  checked={ruleCode === r.code}
-                  onChange={() => setRuleCode(r.code)}
-                />
-                <span>{r.name}</span>
-                <span className="choice-value">{r.baseScore}</span>
-              </label>
-            ))}
-          </fieldset>
+          <div className="calc-input">
+            <label className="slider-label" htmlFor="base-score">
+              Base score <strong>{baseScore}</strong>
+            </label>
+            <input
+              id="base-score"
+              className="slider"
+              type="range"
+              min="0"
+              max="100"
+              value={baseScore}
+              onChange={(e) => setBaseScore(Number(e.target.value))}
+              style={{ '--fill': `${baseScore}%` }}
+            />
+            <div className="slider-presets" aria-label="Base scores used by the rules">
+              {RULES.map((r) => (
+                <button
+                  key={r.code}
+                  type="button"
+                  className={baseScore === r.baseScore ? 'is-on' : ''}
+                  onClick={() => setBaseScore(r.baseScore)}
+                >
+                  {r.name} <strong>{r.baseScore}</strong>
+                </button>
+              ))}
+            </div>
 
-          <fieldset>
-            <legend>Context</legend>
-            {usable.map((m) => {
-              const excluded = rule.excludedModifiers.includes(m.modifier_code);
-              return (
-                <label key={m.modifier_code} className={`choice ${excluded ? 'is-excluded' : ''}`}>
-                  <input
-                    type="checkbox"
-                    disabled={excluded}
-                    checked={!excluded && selected.includes(m.modifier_code)}
-                    onChange={(e) =>
-                      setSelected((current) =>
-                        e.target.checked
-                          ? [...current, m.modifier_code]
-                          : current.filter((c) => c !== m.modifier_code)
-                      )
-                    }
-                  />
-                  <span>
-                    {MODIFIER_INFO[m.modifier_code]?.title ?? m.modifier_code}
-                    {excluded && <span className="cell-note">Already part of this rule, so not added again</span>}
-                  </span>
-                  <span className="choice-value">+{m.weight}</span>
-                </label>
-              );
-            })}
-          </fieldset>
+            <fieldset>
+              <legend>Contextual modifiers</legend>
+              {modifiers.map((m) => {
+                const inactive = MODIFIER_INFO[m.modifier_code]?.applied === false;
+                return (
+                  <label
+                    key={m.modifier_code}
+                    className={`choice ${inactive ? 'is-excluded' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={inactive}
+                      checked={!inactive && selected.includes(m.modifier_code)}
+                      onChange={(e) =>
+                        setSelected((current) =>
+                          e.target.checked
+                            ? [...current, m.modifier_code]
+                            : current.filter((c) => c !== m.modifier_code)
+                        )
+                      }
+                    />
+                    <span>
+                      {MODIFIER_INFO[m.modifier_code]?.title ?? m.modifier_code}
+                      {inactive && <span className="cell-note">Not applied by the current scoring</span>}
+                    </span>
+                    <span className="choice-value">+{m.weight}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          </div>
 
-          <div className="calc-result" aria-live="polite">
-            <div className={`score-final risk-${level.key}`}>
+          <div className={`calc-result risk-${level.key}`} aria-live="polite">
+            <span className="calc-result-label">Calculated final score</span>
+            <div className="score-final">
               <span className="score-final-number">{final}</span>
               <span className="score-final-of">/100</span>
               <RiskBadge level={level.label} />
             </div>
-            <ScoreBar base={rule.baseScore} modifiers={modifierTotal} final={final} size="large" />
+            <div className="score-progress score-progress-large">
+              <span style={{ width: `${final}%` }} />
+            </div>
             <p className="calc-sum">
-              {rule.baseScore}
+              {baseScore}
               {applied.map((m) => ` + ${m.weight}`).join('')} = {raw}
               {raw > 100 ? ', capped at 100' : ''}
+            </p>
+            <p className="dialog-note">
+              Base score plus the selected modifier weights, capped at 100. This is a
+              demonstration only; it does not create or change an alert. For Suspicious
+              Privileged Login, the real scoring never adds Privileged account or Unknown
+              device, because the rule already requires them.
             </p>
           </div>
         </div>
