@@ -6,6 +6,11 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth');
 
 const app = express();
+// Behind a hosting proxy (e.g. Render), take the client IP from X-Forwarded-For.
+// Not set locally, so local behaviour is unchanged.
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY));
+}
 const PORT = process.env.PORT || 4000;
 
 app.use(cors());
