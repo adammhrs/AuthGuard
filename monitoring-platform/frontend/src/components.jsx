@@ -498,17 +498,11 @@ export function AlertDialog({ alert, onClose, onStatusChange }) {
           <div>
             <p className="dialog-ref mono">{alertRef(alert)}</p>
             <h2 id="dialog-title">{ruleName(alert.threat_type)}</h2>
-            <div className="dialog-account">
-              <span className="dialog-account-label">Account</span>
-              <strong className="dialog-account-name">
-                {alert.primary_username || 'Several accounts'}
-              </strong>
-              <span className="dialog-account-ip">
-                {alert.source_ip
-                  ? `From ${alert.source_ip}`
-                  : 'From any IP address (this rule counts attempts from every network)'}
-              </span>
-            </div>
+            <p className="dialog-account">
+              Account: <span className="dialog-account-name">{alert.primary_username || 'Several accounts'}</span>
+              {' · '}
+              {alert.source_ip ? `From ${alert.source_ip}` : 'From any IP address'}
+            </p>
             <div className="dialog-tags">
               <StatusBadge alert={alert} />
               {alert.is_early_warning && <span className="tag dialog-tag">Early warning</span>}

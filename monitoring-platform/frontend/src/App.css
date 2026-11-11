@@ -1573,38 +1573,15 @@ td > .tag:first-child {
 }
 
 .dialog-account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 8px;
-  background: var(--accent-soft);
-}
-
-.dialog-account-label {
+  margin-top: 6px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .dialog-account-name {
   color: var(--text);
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.dialog-account-ip {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 12px;
+  font-weight: 600;
 }
 
 .dialog-sub {

@@ -275,7 +275,7 @@ export function OverviewPage({
               <Icon name="search" size={15} />
               <input
                 type="search"
-                placeholder="Find an account, e.g. Toyota"
+                placeholder="Find an account, e.g. alice"
                 value={queueSearch}
                 onChange={(e) => setQueueSearch(e.target.value)}
               />
