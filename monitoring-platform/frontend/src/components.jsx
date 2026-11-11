@@ -9,6 +9,7 @@ import {
 } from './lib.js';
 
 const ICON_PATHS = {
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   alerts: 'M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5',
   events: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
@@ -497,6 +498,17 @@ export function AlertDialog({ alert, onClose, onStatusChange }) {
           <div>
             <p className="dialog-ref mono">{alertRef(alert)}</p>
             <h2 id="dialog-title">{ruleName(alert.threat_type)}</h2>
+            <div className="dialog-account">
+              <span className="dialog-account-label">Account</span>
+              <strong className="dialog-account-name">
+                {alert.primary_username || 'Several accounts'}
+              </strong>
+              <span className="dialog-account-ip">
+                {alert.source_ip
+                  ? `From ${alert.source_ip}`
+                  : 'From any IP address (this rule counts attempts from every network)'}
+              </span>
+            </div>
             <div className="dialog-tags">
               <StatusBadge alert={alert} />
               {alert.is_early_warning && <span className="tag dialog-tag">Early warning</span>}

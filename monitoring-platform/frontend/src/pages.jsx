@@ -74,7 +74,11 @@ export function OverviewPage({
   // Highest score first, then most recent, within the selected period.
   // Drawn from the latest 50 alerts returned by the API.
   const since = summary?.range?.since ? new Date(summary.range.since) : null;
-  const queue = useMemo(
+  // A search narrows the list to matching accounts or IPs and then shows
+  // every match, not only the top five.
+  const [queueSearch, setQueueSearch] = useState('');
+  const term = queueSearch.trim().toLowerCase();
+  const openInPeriod = useMemo(
     () =>
       alerts
         .filter((a) => a.status !== 'resolved')
@@ -83,10 +87,18 @@ export function OverviewPage({
           (a, b) =>
             b.final_score - a.final_score ||
             new Date(b.created_at) - new Date(a.created_at)
-        )
-        .slice(0, 5),
+        ),
     [alerts, since?.getTime()]
   );
+  const queue = useMemo(() => {
+    if (!term) return openInPeriod.slice(0, 5);
+    return openInPeriod.filter((a) =>
+      [a.primary_username, a.source_ip, ruleName(a.threat_type)]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term))
+    );
+  }, [openInPeriod, term]);
+  const hiddenCount = term ? 0 : Math.max(0, openInPeriod.length - queue.length);
 
   const hasData = Boolean(period);
   const pct = (part, whole) => (whole ? (part / whole) * 100 : 0);
@@ -129,6 +141,14 @@ export function OverviewPage({
       >
         Authentication activity and alerts for {rangeInfo.sentence}.
       </PageHead>
+
+      {/* On tablets and phones the page is one long column, so a second
+          copy of the period buttons stays pinned under the top bar. The
+          figures and charts can then be watched while switching period. */}
+      <div className="range-bar">
+        <span>Showing {rangeInfo.sentence}</span>
+        <RangePicker value={range} onChange={onRange} />
+      </div>
 
       {summaryError && <Notice>{summaryError}</Notice>}
 
@@ -249,11 +269,25 @@ export function OverviewPage({
           }
         >
           {alertsError && <Notice>{alertsError}</Notice>}
+          {!alertsError && (openInPeriod.length > 0 || term) && (
+            <label className="queue-search">
+              <span className="sr-only">Find an account</span>
+              <Icon name="search" size={15} />
+              <input
+                type="search"
+                placeholder="Find an account, e.g. Toyota"
+                value={queueSearch}
+                onChange={(e) => setQueueSearch(e.target.value)}
+              />
+            </label>
+          )}
           {!alertsError && queue.length === 0 && (
             <p className="empty">
-              {alerts.length === 0
-                ? 'No alerts yet. Alerts appear here when a detection rule matches.'
-                : `No open alerts in ${rangeInfo.sentence}. Resolved alerts are on the Alerts page.`}
+              {term
+                ? `No open alert matches "${queueSearch.trim()}" in ${rangeInfo.sentence}. If you already resolved it, it is on the Alerts page.`
+                : alerts.length === 0
+                  ? 'No alerts yet. Alerts appear here when a detection rule matches.'
+                  : `No open alerts in ${rangeInfo.sentence}. Resolved alerts are on the Alerts page.`}
             </p>
           )}
           <ol className="queue">
@@ -288,6 +322,11 @@ export function OverviewPage({
               );
             })}
           </ol>
+          {hiddenCount > 0 && (
+            <p className="queue-more">
+              {hiddenCount} more open {hiddenCount === 1 ? 'alert' : 'alerts'}. Search above or select View all.
+            </p>
+          )}
         </Section>
 
         <Section title="Alerts by rule" description={`Alerts in ${rangeInfo.sentence}.`}>
