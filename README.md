@@ -40,3 +40,9 @@ Failed Login Burst is treated as an early warning indicator rather than a confir
 Password reset after failures is not currently active as a scoring modifier.
 
 See `docs/database-schema.md` for the relational database design.
+
+## Demo accounts
+
+The **monitored app** (`monitored-app/`) is a controlled simulation used to generate authentication events for AuthGuard to analyse. Its accounts (`admin`, `itmanager`, `alice`, `bob`, `charlie`, `david`, `eve`) are **fictional demo accounts**. Their passwords are intentionally included in the code (`backend/data/accounts.js` and `frontend/js/app.js`) so the Scenario Runner can demonstrate real successful logins, such as the Suspicious Privileged Login rule.
+
+These passwords protect nothing real. The monitoring dashboard's administrator login, the database connection and all API keys are **not** stored in this repository; they are set through environment variables (see the `.env.example` files).
